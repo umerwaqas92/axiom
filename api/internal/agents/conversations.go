@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"strings"
 	"time"
 
@@ -65,8 +66,59 @@ type conversationDeleteInput struct {
 	ConversationID uuid.UUID `path:"conversationID"`
 }
 
+type workspaceConversation struct {
+	ID           uuid.UUID `json:"id"`
+	AgentID      uuid.UUID `json:"agent_id"`
+	AgentName    string    `json:"agent_name"`
+	Title        string    `json:"title"`
+	Channel      string    `json:"channel"`
+	Status       string    `json:"status"`
+	Preview      string    `json:"preview"`
+	VisitorName  string    `json:"visitor_name"`
+	VisitorEmail string    `json:"visitor_email"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type workspaceConversationsInput struct {
+	WorkspaceID string `path:"workspaceID" format:"uuid"`
+	Session     string `cookie:"ax_session" required:"false"`
+	Status      string `query:"status" enum:"all,open,resolved,escalated" default:"all"`
+}
+
+type workspaceConversationsOutput struct {
+	Body struct {
+		Conversations []workspaceConversation `json:"conversations"`
+	}
+}
+
+// workspaceConversations powers the cross-agent Helpdesk inbox.
+func (a *API) workspaceConversations(ctx context.Context, in *workspaceConversationsInput) (*workspaceConversationsOutput, error) {
+	wsID, err := a.member(ctx, in.Session, in.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := a.svc.DB.Query(ctx, `select c.id,c.agent_id,a.name,c.title,c.channel,c.status,
+ coalesce((select left(m.content,240) from axiom_conversation_messages m where m.conversation_id=c.id order by m.id desc limit 1),''),
+ c.visitor_name,c.visitor_email,c.created_at,c.updated_at
+ from axiom_conversations c join axiom_agents a on a.id=c.agent_id
+ where a.workspace_id=$1 and ($2='all' or c.status=$2)
+ order by c.updated_at desc limit 200`, wsID, in.Status)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not load conversations", err)
+	}
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[workspaceConversation])
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not read conversations", err)
+	}
+	out := &workspaceConversationsOutput{}
+	out.Body.Conversations = items
+	return out, nil
+}
+
 func (a *API) registerConversations(api huma.API) {
 	const path = "/v1/workspaces/{workspaceID}/agents/{agentID}/conversations"
+	huma.Register(api, huma.Operation{OperationID: "workspace-conversations", Method: http.MethodGet, Path: "/v1/workspaces/{workspaceID}/conversations"}, a.workspaceConversations)
 	huma.Register(api, huma.Operation{OperationID: "list-conversations", Method: "GET", Path: path}, a.listConversations)
 	huma.Register(api, huma.Operation{OperationID: "delete-agent-conversations", Method: "DELETE", Path: path}, a.deleteAgentConversations)
 	huma.Register(api, huma.Operation{OperationID: "get-conversation-messages", Method: "GET", Path: path + "/{conversationID}/messages"}, a.conversationMessages)

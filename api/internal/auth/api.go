@@ -51,6 +51,8 @@ func Register(api huma.API, svc *Service, secureCookie bool) {
 		Summary:     "Current user and workspaces",
 		Tags:        []string{"auth"},
 	}, a.me)
+
+	a.registerWorkspace(api)
 }
 
 type signupInput struct {
