@@ -103,28 +103,36 @@ type createOutput struct {
 	Body Agent
 }
 
-func (a *API) member(ctx context.Context, session, workspaceID string, write ...bool) (uuid.UUID, error) {
+// memberRole resolves the workspace and the caller's role in it.
+func (a *API) memberRole(ctx context.Context, session, workspaceID string) (uuid.UUID, string, error) {
 	wsID, err := uuid.Parse(workspaceID)
 	if err != nil {
-		return uuid.Nil, huma.Error422UnprocessableEntity("Invalid workspace id")
+		return uuid.Nil, "", huma.Error422UnprocessableEntity("Invalid workspace id")
 	}
 
 	user, err := a.auth.SessionUser(ctx, session)
 	if errors.Is(err, auth.ErrNoSession) {
-		return uuid.Nil, huma.Error401Unauthorized("Not signed in")
+		return uuid.Nil, "", huma.Error401Unauthorized("Not signed in")
 	}
 	if err != nil {
-		return uuid.Nil, huma.Error500InternalServerError("Could not verify your session", err)
+		return uuid.Nil, "", huma.Error500InternalServerError("Could not verify your session", err)
 	}
 
 	role, err := a.auth.Role(ctx, user.ID, wsID)
 	if err != nil {
 		if errors.Is(err, auth.ErrNotMember) {
-			return uuid.Nil, huma.Error403Forbidden("You do not have access to this workspace")
+			return uuid.Nil, "", huma.Error403Forbidden("You do not have access to this workspace")
 		}
-		return uuid.Nil, huma.Error500InternalServerError("Could not verify workspace access", err)
+		return uuid.Nil, "", huma.Error500InternalServerError("Could not verify workspace access", err)
 	}
+	return wsID, role, nil
+}
 
+func (a *API) member(ctx context.Context, session, workspaceID string, write ...bool) (uuid.UUID, error) {
+	wsID, role, err := a.memberRole(ctx, session, workspaceID)
+	if err != nil {
+		return uuid.Nil, err
+	}
 	if len(write) > 0 && write[0] && role != "owner" && role != "member" {
 		return uuid.Nil, huma.Error403Forbidden("You cannot modify sources in this workspace")
 	}

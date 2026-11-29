@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, LifeBuoy, RefreshCw, Search, TriangleAlert } from "lucide-react";
+import { CheckCircle2, LifeBuoy, RefreshCw, Search, Send, TriangleAlert } from "lucide-react";
 
 import { Avatar, Badge, Card, PageHeader } from "@/components/dashboard/ui";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -31,7 +32,13 @@ type Conversation = {
   created_at: string;
   updated_at: string;
 };
-type Message = { id: number; role: "user" | "assistant"; content: string; created_at: string };
+type Message = {
+  id: number;
+  role: "user" | "assistant" | "staff";
+  content: string;
+  author_name?: string;
+  created_at: string;
+};
 
 const statusTone: Record<Status, "accent" | "success" | "warning"> = {
   open: "accent",
@@ -50,8 +57,11 @@ export default function HelpdeskPage() {
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [reply, setReply] = useState("");
+  const [sending, setSending] = useState(false);
 
   const base = workspace ? `/v1/workspaces/${workspace.id}` : "";
+  const canReply = !!workspace && ["owner", "member", "support"].includes(workspace.role);
 
   const load = useCallback(async () => {
     if (!base) return;
@@ -116,6 +126,33 @@ export default function HelpdeskPage() {
       ),
     [items]
   );
+
+  async function sendReply(event: React.FormEvent) {
+    event.preventDefault();
+    if (!active || !reply.trim()) return;
+    setSending(true);
+    setError("");
+    try {
+      const saved = await api<Message>(
+        `${base}/agents/${active.agent_id}/conversations/${active.id}/messages`,
+        { method: "POST", body: JSON.stringify({ content: reply.trim() }) }
+      );
+      setMessages((current) => [...current, saved]);
+      setItems((current) =>
+        current.map((item) =>
+          item.id === active.id
+            ? { ...item, status: "escalated", updated_at: new Date().toISOString() }
+            : item
+        )
+      );
+      setReply("");
+      setNotice("Reply sent. The conversation is now escalated.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send the reply");
+    } finally {
+      setSending(false);
+    }
+  }
 
   async function setStatus(status: Status) {
     if (!active) return;
@@ -327,9 +364,16 @@ export default function HelpdeskPage() {
                           "max-w-[78%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-[11px] leading-relaxed",
                           message.role === "user"
                             ? "rounded-tl-sm border border-ink-200/70 bg-white text-ink-700"
+                            : message.role === "staff"
+                            ? "rounded-tr-sm border border-brand/30 bg-brand-soft/60 text-ink-800"
                             : "rounded-tr-sm bg-ink-900 text-white"
                         )}
                       >
+                        {message.role === "staff" && (
+                          <p className="mb-0.5 text-[8.5px] font-medium opacity-70">
+                            {message.author_name || "Support team"}
+                          </p>
+                        )}
                         <p>{message.content}</p>
                         <time
                           className={cn(
@@ -346,9 +390,31 @@ export default function HelpdeskPage() {
                 )}
               </div>
 
-              <p className="border-t border-ink-200/80 p-3 text-[10.5px] text-ink-400">
-                Human replies are not connected yet. Escalating marks the conversation for your team.
-              </p>
+              {canReply ? (
+                <form onSubmit={sendReply} className="flex items-end gap-2 border-t border-ink-200/80 p-3">
+                  <Textarea
+                    aria-label="Reply to conversation"
+                    rows={2}
+                    maxLength={8000}
+                    placeholder={`Reply to ${active.visitor_name || "this visitor"} as a teammate…`}
+                    value={reply}
+                    onChange={(event) => setReply(event.target.value)}
+                    className="min-h-9 flex-1 resize-none text-[11.5px]"
+                  />
+                  <Button
+                    type="submit"
+                    disabled={sending || !reply.trim()}
+                    className="h-9 shrink-0 gap-1.5 text-[11.5px]"
+                  >
+                    <Send className="h-3.5 w-3.5" /> {sending ? "Sending…" : "Send"}
+                  </Button>
+                </form>
+              ) : (
+                <p className="border-t border-ink-200/80 p-3 text-[10.5px] text-ink-400">
+                  Your role can view this inbox but not reply. Ask an owner for the Support associate
+                  role.
+                </p>
+              )}
             </>
           )}
         </Card>

@@ -36,13 +36,14 @@ type conversationMessagesInput struct {
 	ConversationID uuid.UUID `path:"conversationID"`
 }
 type conversationMessage struct {
-	ID        int64           `json:"id"`
-	Role      string          `json:"role"`
-	Content   string          `json:"content"`
-	CreatedAt time.Time       `json:"created_at"`
-	MessageID uuid.UUID       `json:"message_id"`
-	Sources   json.RawMessage `json:"sources"`
-	Feedback  string          `json:"feedback"`
+	ID         int64           `json:"id"`
+	Role       string          `json:"role"`
+	Content    string          `json:"content"`
+	CreatedAt  time.Time       `json:"created_at"`
+	MessageID  uuid.UUID       `json:"message_id"`
+	Sources    json.RawMessage `json:"sources"`
+	Feedback   string          `json:"feedback"`
+	AuthorName string          `json:"author_name"`
 }
 type conversationMessagesOutput struct {
 	Body struct {
@@ -123,6 +124,7 @@ func (a *API) registerConversations(api huma.API) {
 	huma.Register(api, huma.Operation{OperationID: "delete-agent-conversations", Method: "DELETE", Path: path}, a.deleteAgentConversations)
 	huma.Register(api, huma.Operation{OperationID: "get-conversation-messages", Method: "GET", Path: path + "/{conversationID}/messages"}, a.conversationMessages)
 	huma.Register(api, huma.Operation{OperationID: "update-conversation-status", Method: "PATCH", Path: path + "/{conversationID}"}, a.updateConversationStatus)
+	huma.Register(api, huma.Operation{OperationID: "staff-reply", Method: http.MethodPost, Path: path + "/{conversationID}/messages", DefaultStatus: http.StatusCreated}, a.staffReply)
 	huma.Register(api, huma.Operation{OperationID: "delete-conversation", Method: "DELETE", Path: path + "/{conversationID}"}, a.deleteConversation)
 }
 
@@ -244,7 +246,7 @@ func (a *API) conversationMessages(ctx context.Context, in *conversationMessages
 	if !exists {
 		return nil, huma.Error404NotFound("Conversation not found")
 	}
-	rows, err := a.svc.DB.Query(ctx, `select m.id,m.role,m.content,m.created_at,m.message_id,m.sources,m.feedback from axiom_conversation_messages m join axiom_conversations c on c.id=m.conversation_id where c.id=$1 and c.agent_id=$2 order by m.id`, in.ConversationID, agentID)
+	rows, err := a.svc.DB.Query(ctx, `select m.id,m.role,m.content,m.created_at,m.message_id,m.sources,m.feedback,m.author_name from axiom_conversation_messages m join axiom_conversations c on c.id=m.conversation_id where c.id=$1 and c.agent_id=$2 order by m.id`, in.ConversationID, agentID)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Could not load messages", err)
 	}
@@ -255,6 +257,66 @@ func (a *API) conversationMessages(ctx context.Context, in *conversationMessages
 	out := &conversationMessagesOutput{}
 	out.Body.Messages = items
 	return out, nil
+}
+
+type staffReplyInput struct {
+	GetInput
+	ConversationID uuid.UUID `path:"conversationID" format:"uuid"`
+	Body           struct {
+		Content string `json:"content" minLength:"1" maxLength:"8000"`
+	}
+}
+
+type staffReplyOutput struct {
+	Body conversationMessage
+}
+
+// staffReply lets a human teammate answer from the Helpdesk inbox.
+func (a *API) staffReply(ctx context.Context, in *staffReplyInput) (*staffReplyOutput, error) {
+	wsID, role, err := a.memberRole(ctx, in.Session, in.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	if role != "owner" && role != "member" && role != "support" {
+		return nil, huma.Error403Forbidden("You cannot reply to conversations")
+	}
+	agentID, err := uuid.Parse(in.AgentID)
+	if err != nil {
+		return nil, huma.Error422UnprocessableEntity("Invalid agent id")
+	}
+	content := strings.TrimSpace(in.Body.Content)
+	if content == "" {
+		return nil, huma.Error422UnprocessableEntity("Write a reply")
+	}
+	var exists bool
+	if err := a.svc.DB.QueryRow(ctx, `select exists(
+ select 1 from axiom_conversations c join axiom_agents a on a.id=c.agent_id
+ where c.id=$1 and c.agent_id=$2 and a.workspace_id=$3)`, in.ConversationID, agentID, wsID).Scan(&exists); err != nil {
+		return nil, huma.Error500InternalServerError("Could not load the conversation", err)
+	}
+	if !exists {
+		return nil, huma.Error404NotFound("Conversation not found")
+	}
+	user, err := a.auth.SessionUser(ctx, in.Session)
+	if err != nil {
+		return nil, huma.Error401Unauthorized("Not signed in")
+	}
+	author := strings.TrimSpace(user.Name)
+	if author == "" {
+		author = "Support team"
+	}
+	item := conversationMessage{}
+	err = a.svc.DB.QueryRow(ctx, `insert into axiom_conversation_messages(conversation_id,role,content,author_name)
+ values($1,'staff',$2,$3) returning id,role,content,created_at,message_id,author_name`,
+		in.ConversationID, content, author).Scan(&item.ID, &item.Role, &item.Content, &item.CreatedAt, &item.MessageID, &item.AuthorName)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not save the reply", err)
+	}
+	item.Sources = json.RawMessage("[]")
+	if _, err := a.svc.DB.Exec(ctx, `update axiom_conversations set status='escalated', updated_at=now() where id=$1`, in.ConversationID); err != nil {
+		return nil, huma.Error500InternalServerError("Could not update the conversation", err)
+	}
+	return &staffReplyOutput{Body: item}, nil
 }
 
 func (a *API) updateConversationStatus(ctx context.Context, in *conversationStatusInput) (*conversationStatusOutput, error) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -25,6 +26,7 @@ type chatLinkOutput struct {
 
 func (a *API) registerChannels(api huma.API) {
 	huma.Register(api, huma.Operation{OperationID: "public-chat", Method: http.MethodPost, Path: "/v1/chat/{key}/messages", MaxBodyBytes: 65536}, a.publicChat)
+	huma.Register(api, huma.Operation{OperationID: "public-staff-messages", Method: http.MethodGet, Path: "/v1/chat/{key}/staff-messages"}, a.publicStaffMessages)
 	const path = "/v1/workspaces/{workspaceID}/agents/{agentID}/channels/chat-link"
 	huma.Register(api, huma.Operation{OperationID: "get-chat-link", Method: http.MethodGet, Path: path}, a.chatLink)
 	huma.Register(api, huma.Operation{OperationID: "update-chat-link", Method: http.MethodPut, Path: path}, a.updateChatLink)
@@ -77,6 +79,46 @@ type publicChatInput struct {
 		ConversationID *uuid.UUID   `json:"conversation_id,omitempty"`
 		Visitor        *chatVisitor `json:"visitor,omitempty"`
 	}
+}
+
+type publicStaffMessagesInput struct {
+	Key            string    `path:"key" format:"uuid"`
+	ConversationID uuid.UUID `query:"conversation_id" required:"true"`
+	After          int64     `query:"after" default:"0"`
+}
+
+type publicStaffMessage struct {
+	ID        int64     `json:"id"`
+	Content   string    `json:"content"`
+	Author    string    `json:"author"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type publicStaffMessagesOutput struct {
+	Body struct {
+		Messages []publicStaffMessage `json:"messages"`
+	}
+}
+
+// publicStaffMessages lets the widget poll for replies a teammate sent from
+// the Helpdesk inbox.
+func (a *API) publicStaffMessages(ctx context.Context, in *publicStaffMessagesInput) (*publicStaffMessagesOutput, error) {
+	rows, err := a.svc.DB.Query(ctx, `select m.id,m.content,m.author_name,m.created_at
+ from axiom_conversation_messages m
+ join axiom_conversations c on c.id=m.conversation_id
+ join axiom_agent_chat_links l on l.agent_id=c.agent_id
+ where l.public_key=$1 and c.id=$2 and m.id>$3 and m.role='staff'
+ order by m.id`, in.Key, in.ConversationID, in.After)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not load replies", err)
+	}
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[publicStaffMessage])
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not read replies", err)
+	}
+	out := &publicStaffMessagesOutput{}
+	out.Body.Messages = items
+	return out, nil
 }
 
 func (a *API) publicChat(ctx context.Context, in *publicChatInput) (*chatOutput, error) {

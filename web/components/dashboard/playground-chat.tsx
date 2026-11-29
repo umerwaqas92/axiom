@@ -29,11 +29,12 @@ import { type ChatSource, streamChat } from "@/lib/chat";
 import { cn } from "@/lib/utils";
 
 type Message = {
-  role: "assistant" | "user";
+  role: "assistant" | "user" | "staff";
   content: string;
   sources?: ChatSource[];
   messageID?: string;
   feedback?: "up" | "down";
+  author?: string;
 };
 
 const defaultSuggestions = [
@@ -69,6 +70,7 @@ type AgentChatProps = {
   footer?: string;
   showBranding?: boolean;
   publicLink?: boolean;
+  staffPollPath?: string;
 };
 
 export function AgentChat({
@@ -83,6 +85,7 @@ export function AgentChat({
   footer = "",
   showBranding = true,
   publicLink = false,
+  staffPollPath,
 }: AgentChatProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -96,11 +99,49 @@ export function AgentChat({
   const [copied, setCopied] = useState<number>();
   const [sourcesOpen, setSourcesOpen] = useState<ChatSource[]>();
   const scroller = useRef<HTMLDivElement>(null);
+  const staffLast = useRef(0);
 
   useEffect(() => {
     const node = scroller.current;
     if (node) node.scrollTop = node.scrollHeight;
   }, [messages, busy, error]);
+
+  // Poll for replies a teammate sends from the Helpdesk inbox.
+  useEffect(() => {
+    if (!staffPollPath || !conversationID) return;
+    let stopped = false;
+    const tick = async () => {
+      try {
+        const res = await fetch(
+          `/api${staffPollPath}?conversation_id=${conversationID}&after=${staffLast.current}`,
+          { credentials: "include", cache: "no-store" }
+        );
+        if (!res.ok || stopped) return;
+        const data = (await res.json()) as {
+          messages?: { id: number; content: string; author: string }[];
+        };
+        const incoming = (data.messages ?? []).filter((item) => item.id > staffLast.current);
+        if (incoming.length === 0) return;
+        staffLast.current = Math.max(...incoming.map((item) => item.id));
+        setMessages((current) => [
+          ...current,
+          ...incoming.map((item) => ({
+            role: "staff" as const,
+            content: item.content,
+            author: item.author,
+          })),
+        ]);
+      } catch {
+        // Polling is best-effort; the chat keeps working offline.
+      }
+    };
+    void tick();
+    const timer = window.setInterval(tick, 4000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [staffPollPath, conversationID]);
 
   const needsLead = publicLink && leadCapture && !visitor;
 
@@ -312,15 +353,23 @@ export function AgentChat({
 
         {messages.map((message, index) => {
           const mine = message.role === "user";
-          const streaming = !mine && busy && index === messages.length - 1;
+          const staff = message.role === "staff";
+          const streaming = !mine && !staff && busy && index === messages.length - 1;
           return (
             <div key={index} className={cn("flex", mine ? "justify-end" : "justify-start")}>
               <div className={cn("max-w-[85%]", mine ? "items-end" : "items-start")}>
+                {staff && (
+                  <p className="mb-0.5 text-right text-[9px] font-medium text-ink-400">
+                    {message.author || "Support team"}
+                  </p>
+                )}
                 <div
                   className={cn(
                     "whitespace-pre-wrap rounded-2xl px-3 py-2 text-[11.5px] leading-relaxed",
                     mine
                       ? "rounded-br-sm text-white"
+                      : staff
+                      ? "rounded-br-sm border border-brand/30 bg-brand-soft/50 text-ink-800"
                       : "rounded-bl-sm border border-ink-200/80 bg-white text-ink-700"
                   )}
                   style={mine ? { backgroundColor: accent } : undefined}
@@ -339,7 +388,7 @@ export function AgentChat({
                     ))}
                 </div>
 
-                {!mine && message.content && (
+                {!mine && !staff && message.content && (
                   <div className="mt-1 flex flex-wrap items-center gap-1">
                     {message.sources && message.sources.length > 0 && (
                       <Button
