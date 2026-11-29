@@ -8,8 +8,19 @@ import { Badge, Card, PageHeader, Stat } from "@/components/dashboard/ui";
 import { Button } from "@/components/ui/button";
 import { DownloadIcon } from "@/components/dashboard/icons";
 
-type Analytics = { days: number; total: number; open: number; resolved: number; escalated: number; messages: number; web: number; playground: number; daily: { day: string; count: number }[] };
-const empty: Analytics = { days: 30, total: 0, open: 0, resolved: 0, escalated: 0, messages: 0, web: 0, playground: 0, daily: [] };
+type SourceUsage = { name: string; citations: number };
+type Analytics = {
+  days: number; total: number; open: number; resolved: number; escalated: number;
+  messages: number; web: number; playground: number;
+  feedback_up: number; feedback_down: number;
+  with_sources: number; without_sources: number;
+  sources: SourceUsage[];
+  daily: { day: string; count: number }[];
+};
+const empty: Analytics = {
+  days: 30, total: 0, open: 0, resolved: 0, escalated: 0, messages: 0, web: 0, playground: 0,
+  feedback_up: 0, feedback_down: 0, with_sources: 0, without_sources: 0, sources: [], daily: [],
+};
 
 export default function AnalyticsPage() {
   const { workspace } = useAuth();
@@ -38,6 +49,12 @@ export default function AnalyticsPage() {
     { name: "Web chat", count: data.web },
     { name: "Playground", count: data.playground },
   ], [data.playground, data.web]);
+  const feedbackTotal = data.feedback_up + data.feedback_down;
+  const positiveRate = feedbackTotal ? Math.round((data.feedback_up / feedbackTotal) * 100) : 0;
+  const groundedRate = data.with_sources + data.without_sources
+    ? Math.round((data.with_sources / (data.with_sources + data.without_sources)) * 100)
+    : 0;
+  const maxCitations = Math.max(1, ...data.sources.map((source) => source.citations));
 
   function exportCSV() {
     const rows = [["Date", "Conversations"], ...data.daily.map((item) => [item.day, String(item.count)])];
@@ -73,6 +90,52 @@ export default function AnalyticsPage() {
         <div className="mt-5 border-t border-ink-200 pt-4"><p className="text-xs font-medium">Channels</p><div className="mt-2 space-y-2">{channels.map((channel) => <div key={channel.name} className="flex justify-between text-xs"><span className="text-ink-500">{channel.name}</span><span className="font-medium">{channel.count}</span></div>)}</div></div>
       </Card>
     </div>
-    <p className="text-xs text-ink-400">Metrics reflect chats stored by the playground and public web chat. Sentiment and CSAT are not collected, so they are omitted here.</p>
+    <div className="grid gap-3 sm:grid-cols-3">
+      <Stat label="Positive feedback" value={loading ? "…" : feedbackTotal ? `${positiveRate}%` : "—"} hint={`${data.feedback_up} up · ${data.feedback_down} down`} />
+      <Stat label="Grounded answers" value={loading ? "…" : `${groundedRate}%`} hint={`${data.with_sources} with sources · ${data.without_sources} without`} />
+      <Stat label="Feedback collected" value={loading ? "…" : feedbackTotal.toLocaleString()} hint="thumbs up + down" />
+    </div>
+
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card className="p-4">
+        <div className="flex items-center justify-between">
+          <div><p className="text-sm font-medium">Feedback</p><p className="text-xs text-ink-400">Thumbs on assistant replies</p></div>
+          <Badge tone={positiveRate >= 70 ? "success" : feedbackTotal ? "warning" : "neutral"}>{feedbackTotal ? `${positiveRate}% positive` : "No feedback"}</Badge>
+        </div>
+        <div className="mt-4 space-y-3">
+          {([["Helpful", data.feedback_up, "bg-emerald-500"], ["Not helpful", data.feedback_down, "bg-red-400"]] as [string, number, string][]).map(([label, count, color]) => (
+            <div key={label}>
+              <div className="flex justify-between text-xs"><span className="text-ink-600">{label}</span><span className="font-medium">{count}</span></div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-ink-100"><div className={`h-full ${color}`} style={{ width: `${feedbackTotal ? (count / feedbackTotal) * 100 : 0}%` }} /></div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-[10.5px] leading-relaxed text-ink-400">Visitors rate replies in the playground and public widget. Low-rated questions also appear under Suggestions.</p>
+      </Card>
+
+      <Card className="p-4">
+        <div className="flex items-center justify-between">
+          <div><p className="text-sm font-medium">Most cited sources</p><p className="text-xs text-ink-400">Which sources grounded replies</p></div>
+          <Badge>{data.sources.length}</Badge>
+        </div>
+        {data.sources.length === 0 ? (
+          <p className="py-8 text-center text-xs text-ink-400">No citations in this period yet.</p>
+        ) : (
+          <ul className="mt-4 space-y-2.5">
+            {data.sources.map((source) => (
+              <li key={source.name}>
+                <div className="flex items-baseline justify-between gap-2 text-xs">
+                  <span className="truncate text-ink-600" title={source.name}>{source.name}</span>
+                  <span className="shrink-0 font-medium">{source.citations}</span>
+                </div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink-100"><div className="h-full bg-ink-400" style={{ width: `${(source.citations / maxCitations) * 100}%` }} /></div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+
+    <p className="text-xs text-ink-400">Metrics reflect chats stored by the playground and public web chat. Feedback comes from reply thumbs, and citations come from the sources attached to each assistant reply.</p>
   </div>;
 }

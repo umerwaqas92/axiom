@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
 )
 
 type analyticsInput struct {
@@ -15,17 +16,26 @@ type analyticsDaily struct {
 	Day   string `json:"day"`
 	Count int64  `json:"count"`
 }
+type analyticsSource struct {
+	Name      string `json:"name"`
+	Citations int64  `json:"citations"`
+}
 type analyticsOutput struct {
 	Body struct {
-		Days       int              `json:"days"`
-		Total      int64            `json:"total"`
-		Open       int64            `json:"open"`
-		Resolved   int64            `json:"resolved"`
-		Escalated  int64            `json:"escalated"`
-		Messages   int64            `json:"messages"`
-		Web        int64            `json:"web"`
-		Playground int64            `json:"playground"`
-		Daily      []analyticsDaily `json:"daily"`
+		Days           int               `json:"days"`
+		Total          int64             `json:"total"`
+		Open           int64             `json:"open"`
+		Resolved       int64             `json:"resolved"`
+		Escalated      int64             `json:"escalated"`
+		Messages       int64             `json:"messages"`
+		Web            int64             `json:"web"`
+		Playground     int64             `json:"playground"`
+		FeedbackUp     int64             `json:"feedback_up"`
+		FeedbackDown   int64             `json:"feedback_down"`
+		WithSources    int64             `json:"with_sources"`
+		WithoutSources int64             `json:"without_sources"`
+		Sources        []analyticsSource `json:"sources"`
+		Daily          []analyticsDaily  `json:"daily"`
 	}
 }
 
@@ -61,6 +71,32 @@ func (a *API) agentAnalytics(ctx context.Context, in *analyticsInput) (*analytic
 	err = a.svc.DB.QueryRow(ctx, `select count(*) from axiom_conversation_messages m join axiom_conversations c on c.id=m.conversation_id where c.agent_id=$1 and c.created_at>=(((now() at time zone 'UTC')::date-($2::int-1))::timestamp at time zone 'UTC')`, agentID, days).Scan(&out.Body.Messages)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Could not count conversation messages", err)
+	}
+	err = a.svc.DB.QueryRow(ctx, `select
+ count(*) filter (where m.feedback='up'),
+ count(*) filter (where m.feedback='down'),
+ count(*) filter (where coalesce(jsonb_array_length(m.sources),0) > 0),
+ count(*) filter (where coalesce(jsonb_array_length(m.sources),0) = 0)
+ from axiom_conversation_messages m join axiom_conversations c on c.id=m.conversation_id
+ where c.agent_id=$1 and m.role='assistant'
+   and c.created_at>=(((now() at time zone 'UTC')::date-($2::int-1))::timestamp at time zone 'UTC')`, agentID, days).Scan(
+		&out.Body.FeedbackUp, &out.Body.FeedbackDown, &out.Body.WithSources, &out.Body.WithoutSources)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not load feedback analytics", err)
+	}
+	sourceRows, err := a.svc.DB.Query(ctx, `select item->>'name' as name, count(*)::bigint
+ from axiom_conversation_messages m
+ join axiom_conversations c on c.id=m.conversation_id
+ cross join lateral jsonb_array_elements(m.sources) item
+ where c.agent_id=$1 and m.role='assistant' and item ? 'name'
+   and c.created_at>=(((now() at time zone 'UTC')::date-($2::int-1))::timestamp at time zone 'UTC')
+ group by 1 order by 2 desc, 1 limit 8`, agentID, days)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not load source analytics", err)
+	}
+	out.Body.Sources, err = pgx.CollectRows(sourceRows, pgx.RowToStructByPos[analyticsSource])
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not read source analytics", err)
 	}
 	rows, err := a.svc.DB.Query(ctx, `with dates as (
  select generate_series(((now() at time zone 'UTC')::date-($2::int-1)),(now() at time zone 'UTC')::date,interval '1 day')::date as day
