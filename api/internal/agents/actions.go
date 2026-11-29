@@ -349,6 +349,11 @@ func (a *API) executeAction(ctx context.Context, agentID uuid.UUID, action agent
 					_, _ = a.svc.DB.Exec(ctx, `update axiom_conversations set visitor_name=$2, visitor_email=$3, updated_at=now() where id=$1`,
 						*convID, args.Name, args.Email)
 				}
+				lead := map[string]any{"name": args.Name, "email": args.Email, "notes": args.Notes}
+				if convID != nil {
+					lead["conversation_id"] = convID.String()
+				}
+				go a.dispatchEvent(context.Background(), agentID, "lead.captured", lead)
 				response = fmt.Sprintf("Lead captured for %s <%s>.", args.Name, args.Email)
 			}
 		}

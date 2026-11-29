@@ -209,7 +209,22 @@ func (a *API) saveConversationTurn(ctx context.Context, agentID uuid.UUID, exist
 	if err = tx.Commit(ctx); err != nil {
 		return uuid.Nil, uuid.Nil, err
 	}
+	if existing == nil {
+		go a.dispatchEvent(context.Background(), agentID, "conversation.created", map[string]any{
+			"conversation_id": id.String(),
+			"title":           titleForDispatch(userText),
+			"channel":         channel,
+		})
+	}
 	return id, messageID, nil
+}
+
+func titleForDispatch(text string) string {
+	title := strings.TrimSpace(text)
+	if runes := []rune(title); len(runes) > 120 {
+		return string(runes[:120])
+	}
+	return title
 }
 
 func (a *API) listConversations(ctx context.Context, in *GetInput) (*conversationListOutput, error) {
@@ -316,6 +331,11 @@ func (a *API) staffReply(ctx context.Context, in *staffReplyInput) (*staffReplyO
 	if _, err := a.svc.DB.Exec(ctx, `update axiom_conversations set status='escalated', updated_at=now() where id=$1`, in.ConversationID); err != nil {
 		return nil, huma.Error500InternalServerError("Could not update the conversation", err)
 	}
+	go a.dispatchEvent(context.Background(), agentID, "message.staff", map[string]any{
+		"conversation_id": in.ConversationID.String(),
+		"author":          author,
+		"content":         content,
+	})
 	return &staffReplyOutput{Body: item}, nil
 }
 
@@ -334,6 +354,11 @@ func (a *API) updateConversationStatus(ctx context.Context, in *conversationStat
 	}
 	out := &conversationStatusOutput{}
 	out.Body.Status = status
+	if status == "escalated" {
+		go a.dispatchEvent(context.Background(), agentID, "conversation.escalated", map[string]any{
+			"conversation_id": in.ConversationID.String(),
+		})
+	}
 	return out, nil
 }
 
