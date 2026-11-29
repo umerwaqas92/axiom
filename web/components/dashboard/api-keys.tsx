@@ -5,16 +5,16 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { Check, Plus, X } from "lucide-react";
 
+import {
+  Panel,
+  PanelContent,
+  PanelDescription,
+  PanelFooter,
+  PanelHeader,
+  PanelTitle,
+} from "@/components/dashboard/panel";
 import { Badge, Card, PageHeader } from "@/components/dashboard/ui";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -198,12 +198,12 @@ export function ApiKeys() {
         </p>
       </Card>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-[420px]">
-          <DialogHeader>
-            <DialogTitle>Create API key</DialogTitle>
-            <DialogDescription>Name it for the service that will use it.</DialogDescription>
-          </DialogHeader>
+      <Panel open={open} onOpenChange={setOpen}>
+        <PanelContent>
+          <PanelHeader>
+            <PanelTitle>Create API key</PanelTitle>
+            <PanelDescription>Name it for the service that will use it.</PanelDescription>
+          </PanelHeader>
 
           <div className="space-y-3">
             <div className="space-y-1.5">
@@ -233,16 +233,16 @@ export function ApiKeys() {
             </div>
           </div>
 
-          <DialogFooter>
+          <PanelFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button onClick={create} disabled={!name.trim()}>
               Create key
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </PanelFooter>
+        </PanelContent>
+      </Panel>
     </div>
   );
 }

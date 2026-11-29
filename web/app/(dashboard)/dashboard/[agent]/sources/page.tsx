@@ -24,17 +24,17 @@ import {
   Zap,
 } from "lucide-react";
 
+import {
+  Panel,
+  PanelContent,
+  PanelDescription,
+  PanelFooter,
+  PanelHeader,
+  PanelTitle,
+} from "@/components/dashboard/panel";
 import { Badge, Card, PageHeader } from "@/components/dashboard/ui";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -743,21 +743,21 @@ export default function SourcesPage() {
         </div>
       </div>
 
-      <Dialog
+      <Panel
         open={!!draft}
         onOpenChange={(open) => {
           if (!open && !busy) setDraft(null);
         }}
       >
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
+        <PanelContent>
+          <PanelHeader>
+            <PanelTitle>
               {draft?.id ? "Edit" : "Add"} {draft && labels[draft.kind]}
-            </DialogTitle>
-            <DialogDescription>
+            </PanelTitle>
+            <PanelDescription>
               Saving re-chunks the content and replaces its vectors.
-            </DialogDescription>
-          </DialogHeader>
+            </PanelDescription>
+          </PanelHeader>
           {draft && (
             <form onSubmit={save} className="space-y-4">
               <div className="space-y-1.5">
@@ -921,31 +921,31 @@ export default function SourcesPage() {
                 </p>
               )}
 
-              <DialogFooter>
+              <PanelFooter>
                 <Button type="button" variant="outline" onClick={() => setDraft(null)} disabled={busy}>
                   Cancel
                 </Button>
                 <Button type="submit" disabled={busy || !draft.name.trim() || !draft.content.trim()}>
                   {busy ? "Indexing…" : draft.id ? "Save changes" : "Train source"}
                 </Button>
-              </DialogFooter>
+              </PanelFooter>
             </form>
           )}
-        </DialogContent>
-      </Dialog>
+        </PanelContent>
+      </Panel>
 
-      <Dialog
+      <Panel
         open={!!linksPreview}
         onOpenChange={(open) => !open && setLinksPreview(undefined)}
       >
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
-            <DialogTitle>{linksPreview?.name}</DialogTitle>
-            <DialogDescription>
+        <PanelContent className="sm:max-w-lg">
+          <PanelHeader>
+            <PanelTitle>{linksPreview?.name}</PanelTitle>
+            <PanelDescription>
               {linksPreview?.links.length ?? 0} crawled page
               {linksPreview?.links.length === 1 ? "" : "s"} in this source.
-            </DialogDescription>
-          </DialogHeader>
+            </PanelDescription>
+          </PanelHeader>
           <ul className="max-h-[55vh] space-y-1 overflow-y-auto">
             {linksPreview?.links.map((link) => (
               <li key={link}>
@@ -961,17 +961,17 @@ export default function SourcesPage() {
               </li>
             ))}
           </ul>
-        </DialogContent>
-      </Dialog>
+        </PanelContent>
+      </Panel>
 
-      <Dialog open={!!preview} onOpenChange={(open) => !open && setPreview(null)}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{preview?.name}</DialogTitle>
-            <DialogDescription>
+      <Panel open={!!preview} onOpenChange={(open) => !open && setPreview(null)}>
+        <PanelContent className="sm:max-w-[640px]">
+          <PanelHeader>
+            <PanelTitle>{preview?.name}</PanelTitle>
+            <PanelDescription>
               {preview && labels[preview.kind]} · {vectorsLabel(preview?.chunks ?? 0)}
-            </DialogDescription>
-          </DialogHeader>
+            </PanelDescription>
+          </PanelHeader>
           <div className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words text-sm">
             {preview?.content}
             {preview?.answer && (
@@ -981,8 +981,8 @@ export default function SourcesPage() {
               </>
             )}
           </div>
-        </DialogContent>
-      </Dialog>
+        </PanelContent>
+      </Panel>
     </div>
   );
 }

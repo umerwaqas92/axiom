@@ -14,9 +14,19 @@ import (
 	"github.com/google/uuid"
 )
 
+type chatToolCall struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	Function struct {
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"`
+	} `json:"function"`
+}
 type chatTurn struct {
-	Role    string `json:"role" enum:"user,assistant"`
-	Content string `json:"content" minLength:"1" maxLength:"16000"`
+	Role       string         `json:"role" enum:"user,assistant"`
+	Content    string         `json:"content,omitempty" maxLength:"16000"`
+	ToolCalls  []chatToolCall `json:"tool_calls,omitempty"`
+	ToolCallID string         `json:"tool_call_id,omitempty"`
 }
 type chatInput struct {
 	GetInput

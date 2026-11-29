@@ -4,12 +4,18 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import {
+  Panel,
+  PanelContent,
+  PanelDescription,
+  PanelHeader,
+  PanelTitle,
+} from "@/components/dashboard/panel";
 import { Badge, Card, PageHeader } from "@/components/dashboard/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PlusIcon, WorkflowIcon } from "@/components/dashboard/icons";
 
@@ -75,6 +81,6 @@ export default function ProceduresPage() {
         <Card className="p-4"><p className="text-sm font-medium">How active procedures work</p><p className="mt-1 text-xs leading-relaxed text-ink-500">Active procedures are added to the agent’s chat guidance. The agent can explain steps, but external changes still need a connected action to complete them.</p></Card>
       </div>
     </div>
-    <Dialog open={!!draft} onOpenChange={(open) => { if (!open && !busy) setDraft(null); }}><DialogContent><DialogHeader><DialogTitle>{draft?.id ? "Edit procedure" : "Add procedure"}</DialogTitle><DialogDescription>Active procedures guide the agent when the customer’s request matches.</DialogDescription></DialogHeader>{draft && <form onSubmit={save} className="space-y-3"><Label className="block space-y-1 text-sm">Name<Input required maxLength={160} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Label><Label className="block space-y-1 text-sm">Description<Input maxLength={1000} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></Label><Label className="block space-y-1 text-sm">Steps <span className="text-xs text-ink-400">one per line, up to 12</span><Textarea required maxLength={7000} rows={8} value={draft.steps} onChange={(event) => setDraft({ ...draft, steps: event.target.value })} placeholder="Verify the customer’s account…\nExplain the available options…" /></Label><Label className="block space-y-1 text-sm">Status<Select value={draft.status} onValueChange={(status) => setDraft({ ...draft, status: status as Draft["status"] })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="draft">Draft</SelectItem><SelectItem value="active">Active</SelectItem></SelectContent></Select></Label>{error && <p role="alert" className="text-sm text-red-700">{error}</p>}<Button type="submit" disabled={busy || !draft.name.trim() || !draft.steps.trim()} className="bg-ink-900 text-white">{busy ? "Saving…" : "Save procedure"}</Button></form>}</DialogContent></Dialog>
+    <Panel open={!!draft} onOpenChange={(open) => { if (!open && !busy) setDraft(null); }}><PanelContent><PanelHeader><PanelTitle>{draft?.id ? "Edit procedure" : "Add procedure"}</PanelTitle><PanelDescription>Active procedures guide the agent when the customer’s request matches.</PanelDescription></PanelHeader>{draft && <form onSubmit={save} className="space-y-3"><Label className="block space-y-1 text-sm">Name<Input required maxLength={160} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Label><Label className="block space-y-1 text-sm">Description<Input maxLength={1000} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></Label><Label className="block space-y-1 text-sm">Steps <span className="text-xs text-ink-400">one per line, up to 12</span><Textarea required maxLength={7000} rows={8} value={draft.steps} onChange={(event) => setDraft({ ...draft, steps: event.target.value })} placeholder="Verify the customer’s account…\nExplain the available options…" /></Label><Label className="block space-y-1 text-sm">Status<Select value={draft.status} onValueChange={(status) => setDraft({ ...draft, status: status as Draft["status"] })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="draft">Draft</SelectItem><SelectItem value="active">Active</SelectItem></SelectContent></Select></Label>{error && <p role="alert" className="text-sm text-red-700">{error}</p>}<Button type="submit" disabled={busy || !draft.name.trim() || !draft.steps.trim()} className="bg-ink-900 text-white">{busy ? "Saving…" : "Save procedure"}</Button></form>}</PanelContent></Panel>
   </div>;
 }

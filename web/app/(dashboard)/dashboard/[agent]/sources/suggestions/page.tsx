@@ -5,16 +5,16 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowUpRight, Lightbulb, RefreshCw, ThumbsDown } from "lucide-react";
 
+import {
+  Panel,
+  PanelContent,
+  PanelDescription,
+  PanelFooter,
+  PanelHeader,
+  PanelTitle,
+} from "@/components/dashboard/panel";
 import { Badge, Card, PageHeader } from "@/components/dashboard/ui";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -243,14 +243,14 @@ export default function SuggestionsPage() {
         </div>
       )}
 
-      <Dialog open={!!draft} onOpenChange={(open) => !open && setDraft(undefined)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Create a Q&amp;A source</DialogTitle>
-            <DialogDescription>
+      <Panel open={!!draft} onOpenChange={(open) => !open && setDraft(undefined)}>
+        <PanelContent>
+          <PanelHeader>
+            <PanelTitle>Create a Q&amp;A source</PanelTitle>
+            <PanelDescription>
               This pair is vectorized immediately and used in future replies.
-            </DialogDescription>
-          </DialogHeader>
+            </PanelDescription>
+          </PanelHeader>
           <form onSubmit={create} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="suggestion-question">Question</Label>
@@ -285,7 +285,7 @@ export default function SuggestionsPage() {
                 onChange={(event) => setAnswer(event.target.value)}
               />
             </div>
-            <DialogFooter>
+            <PanelFooter>
               <Button
                 type="button"
                 variant="outline"
@@ -297,10 +297,10 @@ export default function SuggestionsPage() {
               <Button type="submit" disabled={busy || !answer.trim() || !name.trim()}>
                 {busy ? "Training…" : "Save & index"}
               </Button>
-            </DialogFooter>
+            </PanelFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </PanelContent>
+      </Panel>
     </div>
   );
 }

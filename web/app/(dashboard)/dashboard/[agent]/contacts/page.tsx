@@ -4,11 +4,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import {
+  Panel,
+  PanelContent,
+  PanelDescription,
+  PanelHeader,
+  PanelTitle,
+} from "@/components/dashboard/panel";
 import { Avatar, Badge, Card, PageHeader } from "@/components/dashboard/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PlusIcon, DownloadIcon } from "@/components/dashboard/icons";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -127,10 +133,10 @@ export default function ContactsPage() {
     </Card>
     <p className="text-xs leading-relaxed text-ink-400">External IDs are unique per agent. CSV imports accept Name, Email, External ID, Phone, and Plan columns; up to 200 rows are imported per file.</p>
 
-    <Dialog open={!!draft} onOpenChange={(open) => { if (!open && !busy) setDraft(null); }}><DialogContent><DialogHeader><DialogTitle>Add contact</DialogTitle><DialogDescription>Save contact details for this agent.</DialogDescription></DialogHeader>
+    <Panel open={!!draft} onOpenChange={(open) => { if (!open && !busy) setDraft(null); }}><PanelContent><PanelHeader><PanelTitle>Add contact</PanelTitle><PanelDescription>Save contact details for this agent.</PanelDescription></PanelHeader>
       {draft && <form onSubmit={save} className="space-y-3">{([["name", "Name"], ["email", "Email"], ["external_id", "External ID"], ["phone", "Phone"], ["plan", "Plan"]] as const).map(([key, label]) => <Label key={key} className="block space-y-1 text-sm">{label}<Input required={key === "name"} maxLength={key === "name" ? 160 : key === "email" ? 320 : key === "external_id" ? 200 : key === "phone" ? 80 : 120} value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} /></Label>)}
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}<Button type="submit" disabled={busy || !draft.name.trim()} className="bg-ink-900 text-white">{busy ? "Saving…" : "Save contact"}</Button>
       </form>}
-    </DialogContent></Dialog>
+    </PanelContent></Panel>
   </div>;
 }

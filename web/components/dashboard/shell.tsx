@@ -36,6 +36,12 @@ import {
 
 import { LogoMark } from "../icons";
 import { AgentDialog, AGENT_ROLES } from "@/components/dashboard/agent-dialog";
+import {
+  Panel,
+  PanelContent,
+  PanelDescription,
+  PanelTitle,
+} from "@/components/dashboard/panel";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -45,7 +51,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import {
@@ -391,10 +396,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <SidebarRail />
         </Sidebar>
 
-        <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
-          <DialogContent>
-            <DialogTitle>Search dashboard</DialogTitle>
-            <DialogDescription>Find a page or agent in this workspace.</DialogDescription>
+        <Panel open={searchOpen} onOpenChange={setSearchOpen}>
+          <PanelContent>
+            <PanelTitle>Search dashboard</PanelTitle>
+            <PanelDescription>Find a page or agent in this workspace.</PanelDescription>
             <Input
               autoFocus
               aria-label="Search pages and agents"
@@ -406,8 +411,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               {destinations.map((item) => <Link key={item.label + item.href} href={item.href} onClick={() => setSearchOpen(false)} className="block rounded-lg px-3 py-2 text-sm hover:bg-ink-100">{item.label}</Link>)}
               {destinations.length === 0 && <p className="p-2 text-sm">No matches.</p>}
             </div>
-          </DialogContent>
-        </Dialog>
+          </PanelContent>
+        </Panel>
         <AgentDialog open={newOpen} onOpenChange={setNewOpen} />
 
         <SidebarInset className="bg-paper">

@@ -3,15 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Panel,
+  PanelContent,
+  PanelDescription,
+  PanelFooter,
+  PanelHeader,
+  PanelTitle,
+} from "@/components/dashboard/panel";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -68,20 +68,20 @@ export function AgentDialog({
   }
 
   return (
-    <Dialog
+    <Panel
       open={open}
       onOpenChange={(next) => {
         onOpenChange(next);
         if (!next) reset();
       }}
     >
-      <DialogContent className="max-w-[420px]">
-        <DialogHeader>
-          <DialogTitle>Create an agent</DialogTitle>
-          <DialogDescription>
+      <PanelContent>
+        <PanelHeader>
+          <PanelTitle>Create an agent</PanelTitle>
+          <PanelDescription>
             It starts as a draft. The setup guide follows.
-          </DialogDescription>
-        </DialogHeader>
+          </PanelDescription>
+        </PanelHeader>
 
         <form onSubmit={onSubmit} className="space-y-3.5">
           <div className="space-y-1.5">
@@ -119,16 +119,16 @@ export function AgentDialog({
             </p>
           )}
 
-          <DialogFooter>
+          <PanelFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={creating || !name.trim()}>
               {creating ? "Creating…" : "Create & continue"}
             </Button>
-          </DialogFooter>
+          </PanelFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </PanelContent>
+    </Panel>
   );
 }

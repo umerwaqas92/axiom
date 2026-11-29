@@ -5,6 +5,14 @@ import { useState } from "react";
 import { ArrowRight, Bot, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { AgentDialog } from "@/components/dashboard/agent-dialog";
+import {
+  Panel,
+  PanelContent,
+  PanelDescription,
+  PanelFooter,
+  PanelHeader,
+  PanelTitle,
+} from "@/components/dashboard/panel";
 import { Badge, Card, PageHeader, cn } from "@/components/dashboard/ui";
 import {
   AlertDialog,
@@ -17,14 +25,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -276,14 +276,14 @@ export default function AgentsPage() {
         )}
       </div>
 
-      <Dialog open={!!rename} onOpenChange={(next) => !next && setRename(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Rename agent</DialogTitle>
-            <DialogDescription>
+      <Panel open={!!rename} onOpenChange={(next) => !next && setRename(null)}>
+        <PanelContent>
+          <PanelHeader>
+            <PanelTitle>Rename agent</PanelTitle>
+            <PanelDescription>
               Change the display name. Knowledge and channels stay the same.
-            </DialogDescription>
-          </DialogHeader>
+            </PanelDescription>
+          </PanelHeader>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -303,17 +303,17 @@ export default function AgentsPage() {
                 }
               />
             </div>
-            <DialogFooter>
+            <PanelFooter>
               <Button type="button" variant="outline" onClick={() => setRename(null)}>
                 Cancel
               </Button>
               <Button type="submit" disabled={busy || !rename?.name.trim()}>
                 {busy ? "Saving…" : "Save name"}
               </Button>
-            </DialogFooter>
+            </PanelFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </PanelContent>
+      </Panel>
 
       <AlertDialog
         open={!!confirmDelete}

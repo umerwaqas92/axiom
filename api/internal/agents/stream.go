@@ -77,7 +77,11 @@ func (a *API) playgroundStream(ctx context.Context, in *streamChatInput) (*huma.
 		return nil, err
 	}
 	convID := in.Body.ConversationID
-	return a.streamResponse(agentID, convID, "playground", turns, draft.Body.Temperature, refs, nil, in.Body.Regenerate), nil
+	tools, err := a.agentTools(ctx, agentID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not load actions", err)
+	}
+	return a.streamResponse(agentID, convID, "playground", turns, draft.Body.Temperature, refs, nil, in.Body.Regenerate, tools), nil
 }
 
 func (a *API) publicStream(ctx context.Context, in *publicStreamInput) (*huma.StreamResponse, error) {
@@ -111,12 +115,16 @@ func (a *API) publicStream(ctx context.Context, in *publicStreamInput) (*huma.St
 	if err != nil {
 		return nil, err
 	}
-	return a.streamResponse(agentID, in.Body.ConversationID, "web", turns, version.Temperature, refs, in.Body.Visitor, in.Body.Regenerate), nil
+	tools, err := a.agentTools(ctx, agentID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not load actions", err)
+	}
+	return a.streamResponse(agentID, in.Body.ConversationID, "web", turns, version.Temperature, refs, in.Body.Visitor, in.Body.Regenerate, tools), nil
 }
 
 // streamResponse writes newline-delimited SSE events: deltas, then a done event
 // carrying the conversation id, message id, and the sources used.
-func (a *API) streamResponse(agentID uuid.UUID, convID *uuid.UUID, channel string, turns []chatTurn, temperature float64, refs []map[string]string, visitor *chatVisitor, regenerate bool) *huma.StreamResponse {
+func (a *API) streamResponse(agentID uuid.UUID, convID *uuid.UUID, channel string, turns []chatTurn, temperature float64, refs []map[string]string, visitor *chatVisitor, regenerate bool, tools []chatTool) *huma.StreamResponse {
 	return &huma.StreamResponse{Body: func(hctx huma.Context) {
 		hctx.SetHeader("Content-Type", "text/event-stream")
 		hctx.SetHeader("Cache-Control", "no-cache")
@@ -140,7 +148,23 @@ func (a *API) streamResponse(agentID uuid.UUID, convID *uuid.UUID, channel strin
 			userText = turns[len(turns)-1].Content
 		}
 		var reply strings.Builder
-		err := streamCompletion(hctx.Context(), turns, temperature, func(delta string) error {
+		var captured *chatVisitor
+		runTool := func(name, args string) (string, error) {
+			for _, tool := range tools {
+				if tool.Name != name || tool.Action.Kind != "collect_lead" {
+					continue
+				}
+				var lead struct {
+					Name  string `json:"name"`
+					Email string `json:"email"`
+				}
+				if json.Unmarshal([]byte(args), &lead) == nil && lead.Name != "" && lead.Email != "" {
+					captured = &chatVisitor{Name: lead.Name, Email: lead.Email}
+				}
+			}
+			return a.executeTool(hctx.Context(), agentID, tools, convID, name, args)
+		}
+		err := streamCompletion(hctx.Context(), turns, temperature, tools, runTool, func(delta string) error {
 			reply.WriteString(delta)
 			send(streamEvent{Type: "delta", Content: delta})
 			return nil
@@ -151,7 +175,11 @@ func (a *API) streamResponse(agentID uuid.UUID, convID *uuid.UUID, channel strin
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		id, messageID, err := a.saveConversationTurn(ctx, agentID, convID, channel, userText, reply.String(), citations(refs), visitor, regenerate)
+		savedVisitor := visitor
+		if captured != nil {
+			savedVisitor = captured
+		}
+		id, messageID, err := a.saveConversationTurn(ctx, agentID, convID, channel, userText, reply.String(), citations(refs), savedVisitor, regenerate)
 		if err != nil {
 			send(streamEvent{Type: "error", Detail: "The reply could not be saved"})
 			return
@@ -160,71 +188,128 @@ func (a *API) streamResponse(agentID uuid.UUID, convID *uuid.UUID, channel strin
 	}}
 }
 
-// streamCompletion calls the model with stream=true and forwards each text delta.
-func streamCompletion(ctx context.Context, turns []chatTurn, temperature float64, onDelta func(string) error) error {
-	key, model, base, err := chatProvider()
-	if err != nil {
-		return err
-	}
-	payload, err := json.Marshal(map[string]any{
-		"model":       model,
-		"messages":    turns,
-		"temperature": temperature,
-		"max_tokens":  800,
-		"stream":      true,
-	})
-	if err != nil {
-		return err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/chat/completions", bytes.NewReader(payload))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+key)
-	req.Header.Set("Content-Type", "application/json")
-	client := http.Client{Timeout: 90 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return errors.New("The model provider could not be reached")
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return errors.New("The model provider returned " + resp.Status)
-	}
-	scanner := bufio.NewScanner(resp.Body)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1<<20)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if !strings.HasPrefix(line, "data:") {
-			continue
+// streamCompletion calls the model with stream=true, forwarding text deltas.
+// When the model asks for an action, the tool runs and the model is called
+// again with the result (up to three rounds).
+func streamCompletion(ctx context.Context, turns []chatTurn, temperature float64, tools []chatTool, runTool func(name, args string) (string, error), onDelta func(string) error) error {
+	for round := 0; round < 3; round++ {
+		key, model, base, err := chatProvider()
+		if err != nil {
+			return err
 		}
-		data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-		if data == "" || data == "[DONE]" {
-			continue
+		payload := map[string]any{
+			"model":       model,
+			"messages":    turns,
+			"temperature": temperature,
+			"max_tokens":  800,
+			"stream":      true,
 		}
-		var chunk struct {
-			Choices []struct {
-				Delta struct {
-					Content string `json:"content"`
-				} `json:"delta"`
-			} `json:"choices"`
+		if len(tools) > 0 {
+			definitions := make([]map[string]any, 0, len(tools))
+			for _, tool := range tools {
+				definitions = append(definitions, map[string]any{
+					"type": "function",
+					"function": map[string]any{
+						"name":        tool.Name,
+						"description": tool.Description,
+						"parameters":  tool.Parameters,
+					},
+				})
+			}
+			payload["tools"] = definitions
+			payload["tool_choice"] = "auto"
 		}
-		if json.Unmarshal([]byte(data), &chunk) != nil {
-			continue
+		data, err := json.Marshal(payload)
+		if err != nil {
+			return err
 		}
-		for _, choice := range chunk.Choices {
-			if choice.Delta.Content == "" {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/chat/completions", bytes.NewReader(data))
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Authorization", "Bearer "+key)
+		req.Header.Set("Content-Type", "application/json")
+		client := http.Client{Timeout: 90 * time.Second}
+		resp, err := client.Do(req)
+		if err != nil {
+			return errors.New("The model provider could not be reached")
+		}
+		if resp.StatusCode != 200 {
+			resp.Body.Close()
+			return errors.New("The model provider returned " + resp.Status)
+		}
+		var calls []chatToolCall
+		scanner := bufio.NewScanner(resp.Body)
+		scanner.Buffer(make([]byte, 0, 64*1024), 1<<20)
+		for scanner.Scan() {
+			line := strings.TrimSpace(scanner.Text())
+			if !strings.HasPrefix(line, "data:") {
 				continue
 			}
-			if err := onDelta(choice.Delta.Content); err != nil {
-				return err
+			chunkData := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+			if chunkData == "" || chunkData == "[DONE]" {
+				continue
+			}
+			var chunk struct {
+				Choices []struct {
+					Delta struct {
+						Content   string `json:"content"`
+						ToolCalls []struct {
+							Index    int    `json:"index"`
+							ID       string `json:"id"`
+							Type     string `json:"type"`
+							Function struct {
+								Name      string `json:"name"`
+								Arguments string `json:"arguments"`
+							} `json:"function"`
+						} `json:"tool_calls"`
+					} `json:"delta"`
+				} `json:"choices"`
+			}
+			if json.Unmarshal([]byte(chunkData), &chunk) != nil {
+				continue
+			}
+			for _, choice := range chunk.Choices {
+				if choice.Delta.Content != "" {
+					if err := onDelta(choice.Delta.Content); err != nil {
+						resp.Body.Close()
+						return err
+					}
+				}
+				for _, part := range choice.Delta.ToolCalls {
+					for len(calls) <= part.Index {
+						calls = append(calls, chatToolCall{Type: "function"})
+					}
+					call := &calls[part.Index]
+					if part.ID != "" {
+						call.ID = part.ID
+					}
+					if part.Type != "" {
+						call.Type = part.Type
+					}
+					call.Function.Name += part.Function.Name
+					call.Function.Arguments += part.Function.Arguments
+				}
 			}
 		}
+		scanErr := scanner.Err()
+		resp.Body.Close()
+		if scanErr != nil {
+			return errors.New("The reply stream was interrupted")
+		}
+		if len(calls) == 0 {
+			return nil
+		}
+		turns = append(turns, chatTurn{Role: "assistant", ToolCalls: calls})
+		for _, call := range calls {
+			result, toolErr := runTool(call.Function.Name, call.Function.Arguments)
+			if toolErr != nil {
+				result = "The action failed: " + toolErr.Error()
+			}
+			turns = append(turns, chatTurn{Role: "tool", ToolCallID: call.ID, Content: result})
+		}
 	}
-	if err := scanner.Err(); err != nil {
-		return errors.New("The reply stream was interrupted")
-	}
-	return nil
+	return errors.New("The agent used too many actions in one reply")
 }
 
 // chatProvider reads the configured OpenRouter credentials.

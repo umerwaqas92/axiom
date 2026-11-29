@@ -13,14 +13,14 @@ import {
   ThumbsUp,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Panel,
+  PanelContent,
+  PanelDescription,
+  PanelHeader,
+  PanelTitle,
+} from "@/components/dashboard/panel";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
@@ -455,14 +455,14 @@ export function AgentChat({
         </div>
       )}
 
-      <Dialog open={!!sourcesOpen} onOpenChange={(open) => !open && setSourcesOpen(undefined)}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Sources used</DialogTitle>
-            <DialogDescription>
+      <Panel open={!!sourcesOpen} onOpenChange={(open) => !open && setSourcesOpen(undefined)}>
+        <PanelContent className="sm:max-w-lg">
+          <PanelHeader>
+            <PanelTitle>Sources used</PanelTitle>
+            <PanelDescription>
               Retrieved from this agent&apos;s vectorized data sources.
-            </DialogDescription>
-          </DialogHeader>
+            </PanelDescription>
+          </PanelHeader>
           <ul className="max-h-[55vh] space-y-2 overflow-y-auto">
             {sourcesOpen?.map((source, index) => (
               <li key={`${source.name}-${index}`} className="rounded-lg border border-ink-200 p-3">
@@ -486,8 +486,8 @@ export function AgentChat({
               </li>
             ))}
           </ul>
-        </DialogContent>
-      </Dialog>
+        </PanelContent>
+      </Panel>
     </section>
   );
 }
