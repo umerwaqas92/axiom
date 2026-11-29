@@ -37,8 +37,9 @@ type streamChatInput struct {
 }
 
 type publicStreamInput struct {
-	Key  string `path:"key" format:"uuid"`
-	Body struct {
+	Key        string `path:"key" format:"uuid"`
+	WidgetHost string `header:"X-Widget-Host"`
+	Body       struct {
 		Messages       []chatTurn   `json:"messages" minItems:"1" maxItems:"12"`
 		ConversationID *uuid.UUID   `json:"conversation_id,omitempty"`
 		Visitor        *chatVisitor `json:"visitor,omitempty"`
@@ -85,6 +86,9 @@ func (a *API) playgroundStream(ctx context.Context, in *streamChatInput) (*huma.
 }
 
 func (a *API) publicStream(ctx context.Context, in *publicStreamInput) (*huma.StreamResponse, error) {
+	if err := a.checkWidgetDomain(ctx, in.Key, in.WidgetHost); err != nil {
+		return nil, err
+	}
 	var version instructionsBody
 	var agentID uuid.UUID
 	err := a.svc.DB.QueryRow(ctx, `select v.agent_id,v.instructions,v.guardrails,v.temperature

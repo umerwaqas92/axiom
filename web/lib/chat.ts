@@ -26,11 +26,12 @@ type StreamEvent = {
 export async function streamChat(
   path: string,
   body: unknown,
-  onDelta: (text: string) => void
+  onDelta: (text: string) => void,
+  headers: Record<string, string> = {}
 ): Promise<StreamDone> {
   const res = await fetch(`/api${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     credentials: "include",
     cache: "no-store",
     body: JSON.stringify(body),

@@ -71,6 +71,9 @@ type AgentChatProps = {
   showBranding?: boolean;
   publicLink?: boolean;
   staffPollPath?: string;
+  avatar?: string;
+  theme?: "light" | "dark";
+  widgetHost?: string;
 };
 
 export function AgentChat({
@@ -86,6 +89,9 @@ export function AgentChat({
   showBranding = true,
   publicLink = false,
   staffPollPath,
+  avatar,
+  theme = "light",
+  widgetHost,
 }: AgentChatProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -98,6 +104,8 @@ export function AgentChat({
   const [leadEmail, setLeadEmail] = useState("");
   const [copied, setCopied] = useState<number>();
   const [sourcesOpen, setSourcesOpen] = useState<ChatSource[]>();
+  const dark = theme === "dark";
+  const widgetHeaders: Record<string, string> = widgetHost ? { "X-Widget-Host": widgetHost } : {};
   const scroller = useRef<HTMLDivElement>(null);
   const staffLast = useRef(0);
 
@@ -114,7 +122,7 @@ export function AgentChat({
       try {
         const res = await fetch(
           `/api${staffPollPath}?conversation_id=${conversationID}&after=${staffLast.current}`,
-          { credentials: "include", cache: "no-store" }
+          { credentials: "include", cache: "no-store", headers: widgetHeaders }
         );
         if (!res.ok || stopped) return;
         const data = (await res.json()) as {
@@ -171,7 +179,8 @@ export function AgentChat({
             const last = copy[copy.length - 1];
             copy[copy.length - 1] = { ...last, content: last.content + text };
             return copy;
-          })
+          }),
+        widgetHeaders
       );
       setConversationID(result.conversationID);
       setMessages((current) => {
@@ -212,6 +221,7 @@ export function AgentChat({
     try {
       await api(feedbackPath(conversationID, message.messageID), {
         method: "POST",
+        headers: widgetHeaders,
         body: JSON.stringify({ feedback: next }),
       });
       setMessages((current) =>
@@ -248,17 +258,34 @@ export function AgentChat({
   const empty = messages.length === 0;
 
   return (
-    <section className="flex h-[min(78vh,720px)] min-h-[440px] flex-col overflow-hidden rounded-2xl border border-ink-200/80 bg-white shadow-soft">
-      <header className="flex items-center justify-between gap-2 border-b border-ink-200/70 px-4 py-2.5">
+    <section
+      className={cn(
+        "flex h-[min(78vh,720px)] min-h-[440px] flex-col overflow-hidden rounded-2xl border shadow-soft",
+        dark ? "border-ink-800 bg-[#0F1115]" : "border-ink-200/80 bg-white"
+      )}
+    >
+      <header
+        className={cn(
+          "flex items-center justify-between gap-2 border-b px-4 py-2.5",
+          dark ? "border-white/10" : "border-ink-200/70"
+        )}
+      >
         <div className="flex items-center gap-2">
-          <span
-            className="grid h-6 w-6 place-items-center rounded-lg text-white"
-            style={{ backgroundColor: accent }}
-          >
-            <Sparkles className="h-3 w-3" />
-          </span>
+          {avatar ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={avatar} alt="" className="h-6 w-6 rounded-lg object-cover" />
+          ) : (
+            <span
+              className="grid h-6 w-6 place-items-center rounded-lg text-white"
+              style={{ backgroundColor: accent }}
+            >
+              <Sparkles className="h-3 w-3" />
+            </span>
+          )}
           <div>
-            <h2 className="text-[12px] font-medium leading-tight">{title}</h2>
+            <h2 className={cn("text-[12px] font-medium leading-tight", dark && "text-white")}>
+              {title}
+            </h2>
             <p className="text-[9.5px] text-ink-400">
               {publicLink ? "Live agent" : "Draft configuration · not live"}
             </p>
@@ -279,14 +306,31 @@ export function AgentChat({
       <div
         ref={scroller}
         aria-live="polite"
-        className="flex-1 space-y-3 overflow-y-auto bg-[#FCFCFA] p-4"
+        className={cn(
+          "flex-1 space-y-3 overflow-y-auto p-4",
+          dark ? "bg-[#12141A]" : "bg-[#FCFCFA]"
+        )}
       >
         {empty && !busy && !error && (
           <div className="grid h-full place-content-center gap-3 text-center">
-            <span className="mx-auto grid h-10 w-10 place-items-center rounded-xl border border-ink-200 bg-white text-ink-500">
+            <span
+              className={cn(
+                "mx-auto grid h-10 w-10 place-items-center rounded-xl border",
+                dark
+                  ? "border-white/10 bg-[#1C1F26] text-white/60"
+                  : "border-ink-200 bg-white text-ink-500"
+              )}
+            >
               <Bot className="h-4 w-4" />
             </span>
-            <div className="mx-auto max-w-[360px] rounded-2xl rounded-bl-sm border border-ink-200/80 bg-white px-3 py-2 text-[11.5px] leading-relaxed text-ink-700">
+            <div
+              className={cn(
+                "mx-auto max-w-[360px] rounded-2xl rounded-bl-sm border px-3 py-2 text-[11.5px] leading-relaxed",
+                dark
+                  ? "border-white/10 bg-[#1C1F26] text-white/85"
+                  : "border-ink-200/80 bg-white text-ink-700"
+              )}
+            >
               {welcome || "Hi! What can I help you with?"}
             </div>
             {!needsLead && (
@@ -297,7 +341,10 @@ export function AgentChat({
                     variant="outline"
                     size="sm"
                     onClick={() => submit(prompt)}
-                    className="h-auto rounded-full px-2.5 py-1 text-[10px] font-normal text-ink-600"
+                    className={cn(
+                      "h-auto rounded-full px-2.5 py-1 text-[10px] font-normal",
+                      dark ? "border-white/15 text-white/70 hover:bg-white/5" : "text-ink-600"
+                    )}
                   >
                     {prompt}
                   </Button>
@@ -310,11 +357,16 @@ export function AgentChat({
                   event.preventDefault();
                   setVisitor({ name: leadName.trim(), email: leadEmail.trim() });
                 }}
-                className="mx-auto w-full max-w-[300px] space-y-2 rounded-xl border border-ink-200 bg-white p-3 text-left"
+                className={cn(
+                  "mx-auto w-full max-w-[300px] space-y-2 rounded-xl border p-3 text-left",
+                  dark ? "border-white/10 bg-[#1C1F26]" : "border-ink-200 bg-white"
+                )}
               >
-                <p className="text-[11px] font-medium text-ink-700">Before we start</p>
+                <p className={cn("text-[11px] font-medium", dark ? "text-white/80" : "text-ink-700")}>
+                  Before we start
+                </p>
                 <div className="space-y-1">
-                  <Label htmlFor="lead-name" className="text-[10px]">
+                  <Label htmlFor="lead-name" className={cn("text-[10px]", dark && "text-white/70")}>
                     Name
                   </Label>
                   <Input
@@ -326,7 +378,7 @@ export function AgentChat({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="lead-email" className="text-[10px]">
+                  <Label htmlFor="lead-email" className={cn("text-[10px]", dark && "text-white/70")}>
                     Email
                   </Label>
                   <Input
@@ -369,7 +421,11 @@ export function AgentChat({
                     mine
                       ? "rounded-br-sm text-white"
                       : staff
-                      ? "rounded-br-sm border border-brand/30 bg-brand-soft/50 text-ink-800"
+                      ? dark
+                        ? "rounded-br-sm border border-brand/40 bg-brand/15 text-white/85"
+                        : "rounded-br-sm border border-brand/30 bg-brand-soft/50 text-ink-800"
+                      : dark
+                      ? "rounded-bl-sm border border-white/10 bg-[#1C1F26] text-white/85"
                       : "rounded-bl-sm border border-ink-200/80 bg-white text-ink-700"
                   )}
                   style={mine ? { backgroundColor: accent } : undefined}
@@ -474,7 +530,10 @@ export function AgentChat({
           event.preventDefault();
           submit(draft);
         }}
-        className="flex items-center gap-2 border-t border-ink-200/70 p-3"
+        className={cn(
+          "flex items-center gap-2 border-t p-3",
+          dark ? "border-white/10" : "border-ink-200/70"
+        )}
       >
         <Input
           aria-label="Message"
@@ -483,7 +542,10 @@ export function AgentChat({
           disabled={busy || needsLead}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          className="h-9 min-w-0 flex-1 rounded-lg text-[11.5px]"
+          className={cn(
+            "h-9 min-w-0 flex-1 rounded-lg text-[11.5px]",
+            dark && "border-white/10 bg-white/5 text-white placeholder:text-white/40"
+          )}
         />
         <Button
           type="submit"

@@ -9,6 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -26,6 +33,11 @@ type WidgetConfig = {
   placeholder: string;
   footer: string;
   show_branding: boolean;
+  avatar: string;
+  theme: "light" | "dark";
+  bubble_position: "left" | "right";
+  auto_open: number;
+  allowed_domains: string;
   agent_name?: string;
 };
 
@@ -42,33 +54,71 @@ function Preview({ config }: { config: WidgetConfig }) {
           backgroundSize: "16px 16px",
         }}
       />
-      <div className="relative flex w-[300px] flex-col overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xl">
+      <div
+        className={cn(
+          "relative flex w-[300px] flex-col overflow-hidden rounded-2xl border shadow-xl",
+          config.theme === "dark" ? "border-ink-800 bg-[#0F1115]" : "border-ink-200 bg-white"
+        )}
+      >
         <header
-          className="flex items-center justify-between px-3 py-2.5 text-white"
+          className="flex items-center gap-1.5 px-3 py-2.5 text-white"
           style={{ backgroundColor: accent }}
         >
-          <span className="truncate text-[11.5px] font-medium">
+          {config.avatar && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={config.avatar} alt="" className="h-4 w-4 rounded object-cover" />
+          )}
+          <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium">
             {config.title || config.agent_name || "Chat"}
           </span>
           <RotateCcw className="h-3 w-3 opacity-80" />
         </header>
-        <div className="min-h-[240px] space-y-2.5 p-3">
-          <div className="max-w-[90%] rounded-2xl rounded-bl-sm bg-ink-100 px-3 py-2 text-[10.5px] leading-relaxed text-ink-700">
+        <div
+          className={cn(
+            "min-h-[240px] space-y-2.5 p-3",
+            config.theme === "dark" && "bg-[#12141A]"
+          )}
+        >
+          <div
+            className={cn(
+              "max-w-[90%] rounded-2xl rounded-bl-sm px-3 py-2 text-[10.5px] leading-relaxed",
+              config.theme === "dark"
+                ? "bg-[#1C1F26] text-white/85"
+                : "bg-ink-100 text-ink-700"
+            )}
+          >
             {config.welcome_message || "Hi! What can I help you with?"}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {config.suggestions.slice(0, 6).map((suggestion) => (
               <span
                 key={suggestion}
-                className="rounded-full border border-ink-200 px-2 py-1 text-[9px] text-ink-500"
+                className={cn(
+                "rounded-full border px-2 py-1 text-[9px]",
+                config.theme === "dark"
+                  ? "border-white/15 text-white/60"
+                  : "border-ink-200 text-ink-500"
+              )}
               >
                 {suggestion}
               </span>
             ))}
           </div>
         </div>
-        <div className="flex items-center gap-1.5 border-t border-ink-100 p-2.5">
-          <span className="flex-1 rounded-full border border-ink-200 px-2.5 py-1.5 text-[9.5px] text-ink-400">
+        <div
+          className={cn(
+            "flex items-center gap-1.5 border-t border-ink-100 p-2.5",
+            config.theme === "dark" && "border-white/10 bg-[#0F1115]"
+          )}
+        >
+          <span
+            className={cn(
+              "flex-1 rounded-full border px-2.5 py-1.5 text-[9.5px]",
+              config.theme === "dark"
+                ? "border-white/10 text-white/40"
+                : "border-ink-200 text-ink-400"
+            )}
+          >
             {config.placeholder || "Message..."}
           </span>
           <span
@@ -86,11 +136,19 @@ function Preview({ config }: { config: WidgetConfig }) {
         )}
       </div>
       <span
-        className="absolute bottom-12 right-12 grid h-11 w-11 place-items-center rounded-full text-white shadow-lg"
+        className={cn(
+          "absolute bottom-12 grid h-11 w-11 place-items-center rounded-full text-white shadow-lg",
+          config.bubble_position === "left" ? "left-12" : "right-12"
+        )}
         style={{ backgroundColor: accent }}
       >
         <MessageCircle className="h-5 w-5" />
       </span>
+      {config.auto_open > 0 && (
+        <span className="absolute bottom-2 right-0 text-[8.5px] text-ink-400">
+          Opens automatically after {config.auto_open}s
+        </span>
+      )}
     </div>
   );
 }
@@ -154,6 +212,11 @@ export function WidgetSettings({ agent }: { agent: string }) {
           placeholder: config.placeholder,
           footer: config.footer,
           show_branding: config.show_branding,
+          avatar: config.avatar,
+          theme: config.theme,
+          bubble_position: config.bubble_position,
+          auto_open: config.auto_open,
+          allowed_domains: config.allowed_domains,
         }),
       });
       setConfig(result);
@@ -340,6 +403,117 @@ export function WidgetSettings({ agent }: { agent: string }) {
                   />
                 </div>
                 <div className="space-y-1.5">
+                  <Label htmlFor="widget-avatar" className="text-[11px]">
+                    Agent avatar
+                  </Label>
+                  <div className="flex items-center gap-2">
+                    {config.avatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={config.avatar} alt="" className="h-9 w-9 rounded-lg border border-ink-200 object-cover" />
+                    ) : (
+                      <span className="grid h-9 w-9 place-items-center rounded-lg border border-dashed border-ink-300 text-[9px] text-ink-400">
+                        None
+                      </span>
+                    )}
+                    <Input
+                      id="widget-avatar"
+                      type="file"
+                      accept="image/png,image/jpeg,image/svg+xml"
+                      className="h-8 flex-1 text-[10.5px]"
+                      onChange={async (event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        if (!file) return;
+                        if (file.size > 200 * 1024) {
+                          setError("Avatars must be 200 KB or smaller.");
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === "string") {
+                            update({ avatar: reader.result });
+                            setNotice("");
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                    {config.avatar && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => update({ avatar: "" })}
+                        className="h-8 text-[10px] text-ink-400"
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="widget-theme" className="text-[11px]">
+                      Theme
+                    </Label>
+                    <Select
+                      value={config.theme}
+                      onValueChange={(value) => update({ theme: value as "light" | "dark" })}
+                    >
+                      <SelectTrigger id="widget-theme" aria-label="Widget theme" className="h-8 text-[11.5px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="light">Light</SelectItem>
+                        <SelectItem value="dark">Dark</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="widget-position" className="text-[11px]">
+                      Launcher position
+                    </Label>
+                    <Select
+                      value={config.bubble_position}
+                      onValueChange={(value) =>
+                        update({ bubble_position: value as "left" | "right" })
+                      }
+                    >
+                      <SelectTrigger
+                        id="widget-position"
+                        aria-label="Launcher position"
+                        className="h-8 text-[11.5px]"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="right">Bottom right</SelectItem>
+                        <SelectItem value="left">Bottom left</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="widget-auto-open" className="text-[11px]">
+                    Auto-open delay (seconds)
+                  </Label>
+                  <Input
+                    id="widget-auto-open"
+                    type="number"
+                    min={0}
+                    max={300}
+                    value={config.auto_open}
+                    onChange={(event) =>
+                      update({ auto_open: Math.max(0, Number(event.target.value) || 0) })
+                    }
+                    className="h-8 w-24 text-[11.5px]"
+                  />
+                  <p className="text-[10px] text-ink-400">0 keeps the widget closed until clicked.</p>
+                </div>
+
+                <div className="space-y-1.5">
                   <Label htmlFor="widget-placeholder" className="text-[11px]">
                     Message placeholder
                   </Label>
@@ -522,6 +696,24 @@ export function WidgetSettings({ agent }: { agent: string }) {
                       >
                         Copy bubble code
                       </Button>
+                    </div>
+                    <div className="space-y-1.5 border-t border-ink-100 pt-3">
+                      <Label htmlFor="widget-domains" className="text-[11px]">
+                        Allowed domains
+                      </Label>
+                      <Textarea
+                        id="widget-domains"
+                        rows={4}
+                        maxLength={2000}
+                        placeholder={"northwind.com\n*.northwind.com"}
+                        value={config.allowed_domains}
+                        onChange={(event) => update({ allowed_domains: event.target.value })}
+                        className="font-mono text-[10.5px]"
+                      />
+                      <p className="text-[10px] leading-relaxed text-ink-400">
+                        One domain per line. Leave empty to allow any site. Wildcards like
+                        <span className="font-mono"> *.example.com</span> are supported.
+                      </p>
                     </div>
                   </>
                 ) : (
