@@ -32,6 +32,7 @@ import {
   KeyRound,
   Lightbulb,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 
 import { LogoMark } from "../icons";
@@ -86,7 +87,10 @@ const ROLES = AGENT_ROLES;
 function buildNav(agentId: string) {
   const at = (page: string) => (agentId ? `/dashboard/${agentId}/${page}` : "/dashboard");
   return {
-    primary: [{ label: "Playground", href: at("playground"), icon: Play }] as NavItem[],
+    primary: [
+      { label: "Backstage", href: at("backstage"), icon: Sparkles },
+      { label: "Playground", href: at("playground"), icon: Play },
+    ] as NavItem[],
     build: [
       { label: "Instructions", href: at("instructions"), icon: BookOpen },
       { label: "Data Sources", href: at("sources"), icon: Database },

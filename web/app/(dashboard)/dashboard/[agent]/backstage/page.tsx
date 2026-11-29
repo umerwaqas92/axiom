@@ -1,143 +1,223 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useParams } from "next/navigation";
+import { Send, Sparkles } from "lucide-react";
+
+import { Card, PageHeader } from "@/components/dashboard/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SparkIcon, SlackIcon } from "@/components/dashboard/icons";
-import { Badge, Card, PageHeader } from "@/components/dashboard/ui";
-import { analytics } from "@/lib/mock";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 
-const prompts = [
+type Message = { role: "user" | "assistant"; content: string };
+
+const suggestions = [
+  "Audit my agent's configuration for improvements",
   "Review and improve my agent's instructions",
-  "What are customers asking about most this week?",
-  "Audit my agent's configuration for gaps",
-  "Draft a procedure for plan upgrades",
+  "What can you help me with?",
+  "How are my credits being used this month?",
 ];
 
-export default function BackstagePage() {
+function RichText({ text }: { text: string }) {
   return (
-    <div className="mx-auto max-w-[1100px] space-y-4">
+    <>
+      {text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
+        part.startsWith("**") && part.endsWith("**") ? (
+          <strong key={index} className="font-semibold">
+            {part.slice(2, -2)}
+          </strong>
+        ) : (
+          <span key={index}>{part}</span>
+        )
+      )}
+    </>
+  );
+}
+
+function greeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+export default function BackstagePage() {
+  const { workspace, user } = useAuth();
+  const { agent } = useParams<{ agent: string }>();
+  const base = workspace
+    ? `/v1/workspaces/${workspace.id}/agents/${agent}/backstage/messages`
+    : "";
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const scroller = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const node = scroller.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [messages, busy, error]);
+
+  async function send(text: string) {
+    const content = text.trim();
+    if (!content || busy || !base) return;
+    const history: Message[] = [...messages, { role: "user", content }];
+    setMessages(history);
+    setDraft("");
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api<{ reply: string }>(base, {
+        method: "POST",
+        body: JSON.stringify({ messages: history.slice(-10) }),
+      });
+      setMessages([...history, { role: "assistant", content: result.reply }]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Backstage could not answer");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const firstName = (user?.name || user?.email || "there").split(" ")[0];
+
+  return (
+    <div className="mx-auto max-w-[900px] space-y-4">
       <PageHeader
         title="Backstage"
-        description="Ask your own conversations anything. Approve the fix."
-        actions={<Badge tone="accent">Beta</Badge>}
+        description="Your agent's AI operations center — ask about performance, tests, sources, credits, and what to fix next."
+        actions={
+          messages.length > 0 ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setMessages([]);
+                setError("");
+                setDraft("");
+              }}
+              className="h-8 text-[11px]"
+            >
+              New chat
+            </Button>
+          ) : undefined
+        }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
-        <Card className="flex min-h-[560px] flex-col overflow-hidden">
-          <div className="flex items-center justify-between border-b border-ink-200/80 px-4 py-2.5">
-            <div className="flex items-center gap-2">
-              <span className="grid h-6 w-6 place-items-center rounded-full bg-ink-900 text-white">
-                <SparkIcon className="h-3 w-3" />
-              </span>
-              <div>
-                <p className="text-[11px] font-medium">Backstage</p>
-                <p className="text-[9px] text-emerald-600">Auto mode · reads conversations</p>
-              </div>
-            </div>
-            <Button variant="ghost" size="sm" className="text-[10px] text-ink-400 hover:text-ink-700 h-auto">Clear</Button>
-          </div>
-
-          <div className="flex-1 space-y-4 bg-[#FCFCFA] p-4">
-            <div className="flex gap-2.5">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ink-900 text-white">
-                <SparkIcon className="h-3.5 w-3.5" />
-              </span>
-              <div className="max-w-[90%] rounded-2xl rounded-tl-sm border border-ink-200/70 bg-white p-3">
-                <p className="text-[11px] leading-relaxed text-ink-700">
-                  Good afternoon, Umer. This week the agent handled{" "}
-                  <strong>{analytics.conversations}</strong> conversations. Resolution is up
-                  3.2%. The biggest theme is returns, followed by billing.
-                </p>
-                <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                  {[
-                    ["Resolution", analytics.resolution],
-                    ["Escalation", analytics.escalation],
-                    ["CSAT", analytics.csat],
-                  ].map(([l, v]) => (
-                    <div key={l} className="rounded-lg border border-ink-200/70 bg-[#FCFCFA] p-2">
-                      <p className="text-[8px] uppercase tracking-[0.1em] text-ink-400">{l}</p>
-                      <p className="text-[14px] font-semibold">{v}</p>
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-2 text-[10px] leading-relaxed text-ink-500">
-                  Suggested: add the new return window to the policy source. 18
-                  conversations asked about it.
-                </p>
-                <div className="mt-2 flex gap-1.5">
-                  <Button variant="default" size="sm" className="rounded-lg bg-ink-900 px-2 py-1 text-[9.5px] font-medium text-white h-auto">
-                    Review change
-                  </Button>
-                  <Button variant="outline" size="sm" className="rounded-lg border border-ink-200 px-2 py-1 text-[9.5px] text-ink-500 h-auto">
-                    Dismiss
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end">
-              <div className="max-w-[80%] rounded-2xl rounded-tr-sm bg-ink-900 px-3 py-2 text-[11px] text-white">
-                Which topics are driving escalations?
-              </div>
-            </div>
-
-            <div className="flex gap-2.5">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ink-900 text-white">
-                <SparkIcon className="h-3.5 w-3.5" />
-              </span>
-              <div className="max-w-[90%] rounded-2xl rounded-tl-sm border border-ink-200/70 bg-white p-3">
-                <p className="text-[11px] leading-relaxed text-ink-700">
-                  Billing. 84 escalations mentioned duplicate charges or invoice copies.
-                  The agent verified the order but not the account before calling Stripe.
-                </p>
-                <p className="mt-1 text-[9.5px] text-ink-400">
-                  Based on 84 conversations · 12 shown
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="border-t border-ink-200/80 p-3">
-            <div className="flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-3 py-2">
-              <SparkIcon className="h-3.5 w-3.5 text-ink-300" />
-              <Input
-                placeholder="Ask about customers, credits, or configuration…"
-                className="w-full bg-transparent text-[10.5px] placeholder:text-ink-400 focus:outline-none h-auto border-0 bg-transparent p-0 shadow-none focus-visible:ring-0"
-               />
-              <Button variant="default" size="sm" className="rounded-lg bg-ink-900 px-2.5 py-1 text-[9.5px] font-medium text-white h-auto">
-                Ask
-              </Button>
-            </div>
-          </div>
-        </Card>
-
-        <div className="space-y-3">
-          <Card className="p-4">
-            <p className="text-[11px] font-medium">Try asking</p>
-            <div className="mt-2 space-y-1.5">
-              {prompts.map((p) => (
-                <Button variant="outline" size="sm"
-                  key={p}
-                  className="w-full rounded-lg border border-ink-200 px-2.5 py-2 text-left text-[10px] leading-relaxed text-ink-600 transition hover:border-ink-300 hover:bg-ink-50/60 h-auto"
-                >
-                  {p}
-                </Button>
-              ))}
-            </div>
-          </Card>
-
-          <Card className="p-4">
-            <div className="flex items-center gap-2">
-              <SlackIcon className="h-4 w-4 text-ink-500" />
-              <p className="text-[11px] font-medium">Backstage on Slack</p>
-            </div>
-            <p className="mt-1 text-[10px] leading-relaxed text-ink-500">
-              Ask questions and approve changes without opening the dashboard.
-            </p>
-            <Button variant="outline" size="sm" className="mt-2 w-full rounded-lg border border-ink-200 py-1.5 text-[10px] font-medium text-ink-600 h-auto">
-              Connect Slack
-            </Button>
-          </Card>
+      <Card className="flex items-start gap-3 p-4">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
+          <Sparkles className="h-4 w-4" />
+        </span>
+        <div>
+          <p className="text-[11.5px] font-medium">Meet Backstage</p>
+          <p className="mt-0.5 text-[10.5px] leading-relaxed text-ink-500">
+            Backstage answers with live data from this agent: conversations, feedback, grounded
+            answers, sources, tests, credits, actions, and integrations. It can point you to the right
+            page, but it won't change settings itself.
+          </p>
         </div>
-      </div>
+      </Card>
+
+      <Card className="flex min-h-[420px] flex-col overflow-hidden">
+        <div ref={scroller} className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
+          {messages.length === 0 && !busy ? (
+            <div className="grid h-full place-content-center gap-4 py-10 text-center">
+              <div>
+                <p className="text-[22px] font-semibold tracking-[-0.03em]">
+                  {greeting()}, {firstName}
+                </p>
+                <p className="mt-1 text-[11.5px] text-ink-400">
+                  Ask anything about this agent, or tell me what you want to improve.
+                </p>
+              </div>
+              <div className="mx-auto flex max-w-[560px] flex-wrap justify-center gap-1.5">
+                {suggestions.map((suggestion) => (
+                  <Button
+                    key={suggestion}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void send(suggestion)}
+                    className="h-auto rounded-full px-3 py-1.5 text-[10.5px] font-normal text-ink-600"
+                  >
+                    {suggestion}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            messages.map((message, index) => {
+              const mine = message.role === "user";
+              return (
+                <div key={index} className={cn("flex", mine ? "justify-end" : "justify-start")}>
+                  <div
+                    className={cn(
+                      "max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-[11.5px] leading-relaxed",
+                      mine
+                        ? "rounded-br-sm bg-ink-900 text-white"
+                        : "rounded-bl-sm border border-ink-200/80 bg-white text-ink-700"
+                    )}
+                  >
+                    {mine ? message.content : <RichText text={message.content} />}
+                  </div>
+                </div>
+              );
+            })
+          )}
+
+          {busy && (
+            <div className="flex justify-start">
+              <div className="flex items-center gap-1 rounded-2xl rounded-bl-sm border border-ink-200/80 bg-white px-3 py-2.5">
+                {[0, 150, 300].map((delay) => (
+                  <span
+                    key={delay}
+                    className="h-1.5 w-1.5 animate-pulse rounded-full bg-ink-300"
+                    style={{ animationDelay: `${delay}ms` }}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[10.5px] text-red-700">
+              {error}
+            </p>
+          )}
+        </div>
+
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send(draft);
+          }}
+          className="flex items-center gap-2 border-t border-ink-200/70 p-3"
+        >
+          <Input
+            aria-label="Ask Backstage"
+            placeholder="Ask anything. Or tell me what you want done."
+            maxLength={4000}
+            value={draft}
+            disabled={busy}
+            onChange={(event) => setDraft(event.target.value)}
+            className="h-9 min-w-0 flex-1 rounded-lg text-[11.5px]"
+          />
+          <Button
+            type="submit"
+            size="icon"
+            aria-label="Send question"
+            disabled={busy || !draft.trim()}
+            className="h-9 w-9 shrink-0"
+          >
+            <Send className="h-3.5 w-3.5" />
+          </Button>
+        </form>
+      </Card>
+
+      <p className="text-[10px] text-ink-400">
+        Backstage is read-only. Changes happen on the page it recommends.
+      </p>
     </div>
   );
 }
