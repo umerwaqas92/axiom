@@ -19,26 +19,28 @@ import (
 )
 
 type agentAction struct {
-	ID          uuid.UUID `json:"id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	Kind        string    `json:"kind" enum:"webhook,collect_lead"`
-	URL         string    `json:"url"`
-	Method      string    `json:"method" enum:"POST,GET"`
-	Enabled     bool      `json:"enabled"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
-	LastStatus  string    `json:"last_status"`
-	Runs        int       `json:"runs"`
+	ID          uuid.UUID  `json:"id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Kind        string     `json:"kind" enum:"webhook,collect_lead,widget"`
+	URL         string     `json:"url"`
+	Method      string     `json:"method" enum:"POST,GET"`
+	WidgetID    *uuid.UUID `json:"widget_id"`
+	Enabled     bool       `json:"enabled"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	LastStatus  string     `json:"last_status"`
+	Runs        int        `json:"runs"`
 }
 
 type actionDraft struct {
-	Name        string `json:"name" maxLength:"80"`
-	Description string `json:"description" maxLength:"500"`
-	Kind        string `json:"kind" enum:"webhook,collect_lead"`
-	URL         string `json:"url" maxLength:"2000"`
-	Method      string `json:"method" enum:"POST,GET"`
-	Enabled     bool   `json:"enabled"`
+	Name        string     `json:"name" maxLength:"80"`
+	Description string     `json:"description" maxLength:"500"`
+	Kind        string     `json:"kind" enum:"webhook,collect_lead,widget"`
+	URL         string     `json:"url" maxLength:"2000"`
+	Method      string     `json:"method" enum:"POST,GET"`
+	WidgetID    *uuid.UUID `json:"widget_id"`
+	Enabled     bool       `json:"enabled"`
 }
 
 type actionListOutput struct {
@@ -87,7 +89,7 @@ type actionRunsOutput struct {
 	}
 }
 
-const actionColumns = `id, name, description, kind, url, method, enabled, created_at, updated_at`
+const actionColumns = `id, name, description, kind, url, method, widget_id, enabled, created_at, updated_at`
 
 func (a *API) registerActions(api huma.API) {
 	const path = "/v1/workspaces/{workspaceID}/agents/{agentID}/actions"
@@ -134,6 +136,13 @@ func validateAction(draft *actionDraft) error {
 	if draft.Name == "" {
 		return huma.Error422UnprocessableEntity("Name the action")
 	}
+	if draft.Kind == "widget" {
+		if draft.WidgetID == nil {
+			return huma.Error422UnprocessableEntity("Choose a widget to show")
+		}
+		draft.URL = ""
+		draft.Method = http.MethodPost
+	}
 	if draft.Kind == "webhook" {
 		link, err := url.Parse(draft.URL)
 		if err != nil || (link.Scheme != "http" && link.Scheme != "https") || link.Hostname() == "" {
@@ -156,10 +165,10 @@ func (a *API) createAction(ctx context.Context, in *actionCreateInput) (*actionO
 		return nil, err
 	}
 	item := agentAction{}
-	err = a.svc.DB.QueryRow(ctx, `insert into axiom_agent_actions(agent_id,name,description,kind,url,method,enabled)
- values($1,$2,$3,$4,$5,$6,$7) returning `+actionColumns,
-		agentID, draft.Name, draft.Description, draft.Kind, draft.URL, draft.Method, draft.Enabled).Scan(
-		&item.ID, &item.Name, &item.Description, &item.Kind, &item.URL, &item.Method, &item.Enabled, &item.CreatedAt, &item.UpdatedAt)
+	err = a.svc.DB.QueryRow(ctx, `insert into axiom_agent_actions(agent_id,name,description,kind,url,method,widget_id,enabled)
+ values($1,$2,$3,$4,$5,$6,$7,$8) returning `+actionColumns,
+		agentID, draft.Name, draft.Description, draft.Kind, draft.URL, draft.Method, draft.WidgetID, draft.Enabled).Scan(
+		&item.ID, &item.Name, &item.Description, &item.Kind, &item.URL, &item.Method, &item.WidgetID, &item.Enabled, &item.CreatedAt, &item.UpdatedAt)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Could not create action", err)
 	}
@@ -176,10 +185,10 @@ func (a *API) updateAction(ctx context.Context, in *actionUpdateInput) (*actionO
 		return nil, err
 	}
 	item := agentAction{}
-	err = a.svc.DB.QueryRow(ctx, `update axiom_agent_actions set name=$3,description=$4,kind=$5,url=$6,method=$7,enabled=$8,updated_at=now()
+	err = a.svc.DB.QueryRow(ctx, `update axiom_agent_actions set name=$3,description=$4,kind=$5,url=$6,method=$7,widget_id=$8,enabled=$9,updated_at=now()
  where agent_id=$1 and id=$2 returning `+actionColumns,
-		agentID, in.ActionID, draft.Name, draft.Description, draft.Kind, draft.URL, draft.Method, draft.Enabled).Scan(
-		&item.ID, &item.Name, &item.Description, &item.Kind, &item.URL, &item.Method, &item.Enabled, &item.CreatedAt, &item.UpdatedAt)
+		agentID, in.ActionID, draft.Name, draft.Description, draft.Kind, draft.URL, draft.Method, draft.WidgetID, draft.Enabled).Scan(
+		&item.ID, &item.Name, &item.Description, &item.Kind, &item.URL, &item.Method, &item.WidgetID, &item.Enabled, &item.CreatedAt, &item.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error404NotFound("Action not found")
 	}
@@ -223,7 +232,7 @@ func (a *API) actionRuns(ctx context.Context, in *actionKey) (*actionRunsOutput,
 func (a *API) action(ctx context.Context, agentID, actionID uuid.UUID) (agentAction, error) {
 	item := agentAction{}
 	err := a.svc.DB.QueryRow(ctx, "select "+actionColumns+" from axiom_agent_actions where agent_id=$1 and id=$2", agentID, actionID).
-		Scan(&item.ID, &item.Name, &item.Description, &item.Kind, &item.URL, &item.Method, &item.Enabled, &item.CreatedAt, &item.UpdatedAt)
+		Scan(&item.ID, &item.Name, &item.Description, &item.Kind, &item.URL, &item.Method, &item.WidgetID, &item.Enabled, &item.CreatedAt, &item.UpdatedAt)
 	return item, err
 }
 
@@ -252,6 +261,16 @@ func (a *API) testAction(ctx context.Context, in *actionTestInput) (*actionTestO
 }
 
 // --- tools -------------------------------------------------------------
+
+type chatWidgetView struct {
+	ID          uuid.UUID     `json:"id"`
+	Kind        string        `json:"kind"`
+	Title       string        `json:"title"`
+	Body        string        `json:"body"`
+	ButtonLabel string        `json:"button_label"`
+	URL         string        `json:"url"`
+	Fields      []widgetField `json:"fields"`
+}
 
 type chatTool struct {
 	Name        string
@@ -295,7 +314,12 @@ func (a *API) agentTools(ctx context.Context, agentID uuid.UUID) ([]chatTool, er
 			Description: action.Name + ": " + action.Description,
 			Action:      action,
 		}
-		if action.Kind == "collect_lead" {
+		if action.Kind == "widget" {
+			tool.Parameters = map[string]any{
+				"type":       "object",
+				"properties": map[string]any{},
+			}
+		} else if action.Kind == "collect_lead" {
 			tool.Parameters = map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -331,7 +355,9 @@ func truncateText(text string, max int) string {
 // short text result for the model plus a status for the run log.
 func (a *API) executeAction(ctx context.Context, agentID uuid.UUID, action agentAction, convID *uuid.UUID, input, rawArgs string) (string, string) {
 	status, response := "ok", ""
-	if action.Kind == "collect_lead" {
+	if action.Kind == "widget" {
+		status, response = "ok", "Displayed widget "+action.Name+"."
+	} else if action.Kind == "collect_lead" {
 		var args struct {
 			Name  string `json:"name"`
 			Email string `json:"email"`
@@ -408,15 +434,25 @@ func (a *API) executeAction(ctx context.Context, agentID uuid.UUID, action agent
 }
 
 // executeTool finds the action behind a tool name and runs it.
-func (a *API) executeTool(ctx context.Context, agentID uuid.UUID, tools []chatTool, convID *uuid.UUID, name, args string) (string, error) {
+func (a *API) executeTool(ctx context.Context, agentID uuid.UUID, tools []chatTool, convID *uuid.UUID, name, args string) (string, *chatWidgetView, error) {
 	for _, tool := range tools {
 		if tool.Name == name {
 			_, response := a.executeAction(ctx, agentID, tool.Action, convID, args, args)
 			if response == "" {
 				response = "The action ran but returned no content."
 			}
-			return response, nil
+			var view *chatWidgetView
+			if tool.Action.Kind == "widget" && tool.Action.WidgetID != nil {
+				item, err := a.widget(ctx, agentID, *tool.Action.WidgetID)
+				if err == nil {
+					view = &chatWidgetView{
+						ID: item.ID, Kind: item.Kind, Title: item.Title, Body: item.Body,
+						ButtonLabel: item.ButtonLabel, URL: item.URL, Fields: item.Fields,
+					}
+				}
+			}
+			return response, view, nil
 		}
 	}
-	return "", fmt.Errorf("unknown action %s", name)
+	return "", nil, fmt.Errorf("unknown action %s", name)
 }

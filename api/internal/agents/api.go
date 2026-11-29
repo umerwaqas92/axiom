@@ -27,6 +27,7 @@ func Register(api huma.API, svc *Service, authSvc *auth.Service) {
 	a.registerBilling(api)
 	a.registerIntegrations(api)
 	a.registerBackstage(api)
+	a.registerWidgets(api)
 	a.registerKeys(api)
 	a.registerChannels(api)
 	a.registerInstructions(api)

@@ -48,7 +48,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
-type Kind = "webhook" | "collect_lead";
+type Kind = "webhook" | "collect_lead" | "widget";
 type Action = {
   id: string;
   name: string;
@@ -56,6 +56,7 @@ type Action = {
   kind: Kind;
   url: string;
   method: "POST" | "GET";
+  widget_id: string | null;
   enabled: boolean;
   last_status: string;
   runs: number;
@@ -68,8 +69,10 @@ type Draft = {
   kind: Kind;
   url: string;
   method: "POST" | "GET";
+  widget_id: string | null;
   enabled: boolean;
 };
+type WidgetOption = { id: string; name: string; title: string; kind: string };
 type Run = { id: number; status: string; request: string; response: string; created_at: string };
 
 const templates: {
@@ -98,7 +101,7 @@ const templates: {
 ];
 
 function emptyDraft(kind: Kind, name: string, description: string): Draft {
-  return { name, description, kind, url: "", method: "POST", enabled: true };
+  return { name, description, kind, url: "", method: "POST", widget_id: null, enabled: true };
 }
 
 export default function ActionsPage() {
@@ -107,6 +110,7 @@ export default function ActionsPage() {
   const base = workspace ? `/v1/workspaces/${workspace.id}/agents/${params.agent}/actions` : "";
 
   const [actions, setActions] = useState<Action[]>([]);
+  const [widgets, setWidgets] = useState<WidgetOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -124,8 +128,12 @@ export default function ActionsPage() {
     if (!base) return;
     setLoading(true);
     try {
-      const result = await api<{ actions: Action[] }>(base);
+      const [result, widgetResult] = await Promise.all([
+        api<{ actions: Action[] }>(base),
+        api<{ widgets: WidgetOption[] }>(`${base.replace(/\/actions$/, "")}/widgets`).catch(() => ({ widgets: [] })),
+      ]);
       setActions(result.actions || []);
+      setWidgets(widgetResult.widgets || []);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load actions");
@@ -163,6 +171,7 @@ export default function ActionsPage() {
           kind: draft.kind,
           url: draft.kind === "webhook" ? draft.url : "",
           method: draft.method,
+          widget_id: draft.kind === "widget" ? draft.widget_id : null,
           enabled: draft.enabled,
         }),
       });
@@ -345,7 +354,7 @@ export default function ActionsPage() {
                   <div className="flex flex-wrap items-center gap-1.5">
                     <p className="text-[12.5px] font-medium text-ink-800">{item.name}</p>
                     <Badge tone={item.kind === "webhook" ? "accent" : "violet"}>
-                      {item.kind === "webhook" ? "Call API" : "Collect lead"}
+                      {item.kind === "webhook" ? "Call API" : item.kind === "collect_lead" ? "Collect lead" : "Show widget"}
                     </Badge>
                     {item.last_status && (
                       <Badge tone={item.last_status === "ok" ? "success" : "danger"}>
@@ -359,6 +368,11 @@ export default function ActionsPage() {
                   {item.kind === "webhook" && (
                     <p className="mt-0.5 truncate font-mono text-[9.5px] text-ink-400">
                       {item.method} {item.url}
+                    </p>
+                  )}
+                  {item.kind === "widget" && (
+                    <p className="mt-0.5 truncate text-[9.5px] text-ink-400">
+                      {widgets.find((widget) => widget.id === item.widget_id)?.title || "Widget removed"}
                     </p>
                   )}
                 </div>
@@ -384,6 +398,7 @@ export default function ActionsPage() {
                           kind: item.kind,
                           url: item.url,
                           method: item.method,
+                          widget_id: item.widget_id,
                           enabled: item.enabled,
                         })
                       }
@@ -447,10 +462,40 @@ export default function ActionsPage() {
                     <SelectContent>
                       <SelectItem value="webhook">Call API</SelectItem>
                       <SelectItem value="collect_lead">Collect lead</SelectItem>
+                      <SelectItem value="widget">Show widget</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
+              {draft.kind === "widget" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="action-widget">Widget</Label>
+                  <Select
+                    value={draft.widget_id ?? ""}
+                    onValueChange={(value) => setDraft({ ...draft, widget_id: value })}
+                  >
+                    <SelectTrigger id="action-widget" aria-label="Widget to show">
+                      <SelectValue placeholder="Choose a widget" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {widgets.length === 0 ? (
+                        <SelectItem value="none" disabled>
+                          No widgets yet — create one first
+                        </SelectItem>
+                      ) : (
+                        widgets.map((widget) => (
+                          <SelectItem key={widget.id} value={widget.id}>
+                            {widget.title} ({widget.kind})
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[10px] text-ink-400">
+                    The agent shows this widget under its reply when it calls the action.
+                  </p>
+                </div>
+              )}
               <div className="space-y-1.5">
                 <Label htmlFor="action-description">When should the agent use it?</Label>
                 <Textarea
@@ -506,7 +551,10 @@ export default function ActionsPage() {
                 <Button type="button" variant="outline" onClick={() => setDraft(undefined)} disabled={busy}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={busy || !draft.name.trim()}>
+                <Button
+                  type="submit"
+                  disabled={busy || !draft.name.trim() || (draft.kind === "widget" && !draft.widget_id)}
+                >
                   {busy ? "Saving…" : draft.id ? "Save changes" : "Create action"}
                 </Button>
               </DialogFooter>

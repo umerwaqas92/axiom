@@ -87,6 +87,9 @@ export default function ChatPage() {
             `/v1/chat/${encodeURIComponent(key)}/messages/${messageID}/feedback`
           }
           staffPollPath={`/v1/chat/${encodeURIComponent(key)}/staff-messages`}
+          submitWidgetPath={(widgetID) =>
+            `/v1/chat/${encodeURIComponent(key)}/widgets/${widgetID}/submit`
+          }
         />
       )}
     </main>

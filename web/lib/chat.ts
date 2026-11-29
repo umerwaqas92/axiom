@@ -4,10 +4,28 @@ export type ChatSource = {
   snippet: string;
 };
 
+export type ChatWidgetField = {
+  name: string;
+  label: string;
+  type: string;
+  required: boolean;
+};
+
+export type ChatWidget = {
+  id: string;
+  kind: "card" | "form";
+  title: string;
+  body: string;
+  button_label: string;
+  url: string;
+  fields: ChatWidgetField[];
+};
+
 export type StreamDone = {
   conversationID: string;
   messageID: string;
   sources: ChatSource[];
+  widgets: ChatWidget[];
 };
 
 type StreamEvent = {
@@ -16,6 +34,7 @@ type StreamEvent = {
   conversation_id?: string;
   message_id?: string;
   sources?: ChatSource[];
+  widgets?: ChatWidget[];
   detail?: string;
 };
 
@@ -72,6 +91,7 @@ export async function streamChat(
           conversationID: event.conversation_id ?? "",
           messageID: event.message_id ?? "",
           sources: event.sources ?? [],
+          widgets: event.widgets ?? [],
         };
       }
     }

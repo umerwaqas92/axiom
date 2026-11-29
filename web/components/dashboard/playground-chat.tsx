@@ -25,7 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { type ChatSource, streamChat } from "@/lib/chat";
+import { type ChatSource, type ChatWidget, streamChat } from "@/lib/chat";
 import { cn } from "@/lib/utils";
 
 type Message = {
@@ -35,6 +35,7 @@ type Message = {
   messageID?: string;
   feedback?: "up" | "down";
   author?: string;
+  widgets?: ChatWidget[];
 };
 
 const defaultSuggestions = [
@@ -53,6 +54,7 @@ export function PlaygroundChat({ agent }: { agent: string }) {
       feedbackPath={(conversationID, messageID) =>
         `${base}/conversations/${conversationID}/messages/${messageID}/feedback`
       }
+      submitWidgetPath={(widgetID) => `${base}/widgets/${widgetID}/submit`}
       suggestions={defaultSuggestions}
     />
   );
@@ -71,6 +73,7 @@ type AgentChatProps = {
   showBranding?: boolean;
   publicLink?: boolean;
   staffPollPath?: string;
+  submitWidgetPath?: (widgetID: string) => string;
   avatar?: string;
   theme?: "light" | "dark";
   widgetHost?: string;
@@ -89,6 +92,7 @@ export function AgentChat({
   showBranding = true,
   publicLink = false,
   staffPollPath,
+  submitWidgetPath,
   avatar,
   theme = "light",
   widgetHost,
@@ -190,6 +194,7 @@ export function AgentChat({
           ...last,
           messageID: result.messageID,
           sources: result.sources,
+          widgets: result.widgets,
         };
         return copy;
       });
@@ -511,6 +516,24 @@ export function AgentChat({
                     )}
                   </div>
                 )}
+
+                {!mine &&
+                  message.widgets?.map((widget) => (
+                    <ChatWidgetCard
+                      key={widget.id}
+                      widget={widget}
+                      dark={dark}
+                      disabled={!submitWidgetPath}
+                      onSubmit={async (values) => {
+                        if (!submitWidgetPath) return;
+                        await api(submitWidgetPath(widget.id), {
+                          method: "POST",
+                          headers: widgetHeaders,
+                          body: JSON.stringify({ values, conversation_id: conversationID }),
+                        });
+                      }}
+                    />
+                  ))}
               </div>
             </div>
           );
@@ -600,5 +623,94 @@ export function AgentChat({
         </PanelContent>
       </Panel>
     </section>
+  );
+}
+
+function ChatWidgetCard({
+  widget,
+  dark,
+  disabled,
+  onSubmit,
+}: {
+  widget: ChatWidget;
+  dark: boolean;
+  disabled: boolean;
+  onSubmit: (values: Record<string, string>) => Promise<void>;
+}) {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const form = widget.kind === "form";
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await onSubmit(values);
+      setSubmitted(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not submit the form");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className={cn(
+        "mt-1.5 w-full max-w-[320px] rounded-xl border p-3",
+        dark ? "border-white/10 bg-[#1C1F26]" : "border-ink-200 bg-white"
+      )}
+    >
+      <p className={cn("text-[11.5px] font-medium", dark && "text-white")}>{widget.title}</p>
+      {widget.body && (
+        <p className={cn("mt-1 whitespace-pre-wrap text-[10.5px] leading-relaxed", dark ? "text-white/60" : "text-ink-500")}>
+          {widget.body}
+        </p>
+      )}
+      {form ? (
+        submitted ? (
+          <p className="mt-2 text-[10.5px] font-medium text-emerald-600">Thanks — submitted.</p>
+        ) : (
+          <form onSubmit={submit} className="mt-2 space-y-2">
+            {widget.fields.map((field) => (
+              <div key={field.name} className="space-y-1">
+                <Label htmlFor={`widget-${widget.id}-${field.name}`} className={cn("text-[9.5px]", dark && "text-white/70")}>
+                  {field.label}
+                </Label>
+                <Input
+                  id={`widget-${widget.id}-${field.name}`}
+                  type={field.type || "text"}
+                  required={field.required}
+                  value={values[field.name] ?? ""}
+                  onChange={(event) => setValues({ ...values, [field.name]: event.target.value })}
+                  className={cn("h-8 text-[11px]", dark && "border-white/10 bg-white/5 text-white")}
+                />
+              </div>
+            ))}
+            <Button type="submit" size="sm" disabled={busy || disabled} className="h-8 w-full text-[11px]">
+              {busy ? "Submitting…" : widget.button_label || "Submit"}
+            </Button>
+            {error && <p className="text-[9.5px] text-red-600">{error}</p>}
+          </form>
+        )
+      ) : (
+        <>
+          {widget.url ? (
+            <Button asChild size="sm" className="mt-2 h-8 w-full text-[11px]">
+              <a href={widget.url} target="_blank" rel="noreferrer">
+                {widget.button_label || "Open"}
+              </a>
+            </Button>
+          ) : (
+            <p className={cn("mt-2 text-[9.5px]", dark ? "text-white/40" : "text-ink-400")}>
+              {widget.button_label}
+            </p>
+          )}
+        </>
+      )}
+    </div>
   );
 }
