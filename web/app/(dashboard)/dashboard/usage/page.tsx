@@ -1,3 +1,8 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Card, PageHeader } from "@/components/dashboard/ui";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -6,160 +11,74 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { DownloadIcon } from "@/components/dashboard/icons";
-import { Badge, Card, Meter, PageHeader, Stat } from "@/components/dashboard/ui";
-
-const days = [
-  1, 0, 2, 1, 0, 3, 2, 1, 2, 0, 1, 1, 0, 2, 1, 0, 1, 2, 1, 0, 1, 1, 0, 2, 1, 0, 1, 2,
-];
-
-const perAgent = [
-  { name: "Support agent", credits: 9, conversations: 412, share: 75 },
-  { name: "Sales agent", credits: 3, conversations: 128, share: 25 },
-  { name: "Product guide", credits: 0, conversations: 0, share: 0 },
-];
+type Usage = {
+  from: string;
+  through: string;
+  agents: { agent: string; name: string; credits: number; conversations: number }[];
+};
 
 export default function UsagePage() {
-  const max = Math.max(...days);
-
-  return (
-    <div className="mx-auto max-w-[1000px] space-y-4">
-      <PageHeader
-        title="Usage"
-        description="Where credits go, and what to expect next month."
-        actions={
-          <>
-            <div className="flex rounded-lg border border-ink-200 bg-white p-0.5">
-              {["This month", "Last month", "90d"].map((r, i) => (
-                <Button
-                  key={r}
-                  variant={i === 0 ? "default" : "ghost"}
-                  size="sm"
-                  className={`h-auto rounded-md px-2.5 py-1 text-[9.5px] font-medium ${
-                    i === 0 ? "bg-ink-900 text-white" : "text-ink-500"
-                  }`}
-                >
-                  {r}
-                </Button>
-              ))}
-            </div>
-            <Button variant="outline" size="sm" className="inline-flex items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[10px] font-medium text-ink-600 h-auto">
-              <DownloadIcon className="h-3 w-3" /> Export
-            </Button>
-          </>
-        }
-      />
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Plan credits" value="12 / 50" hint="resets December 1" trend="24%" />
-        <Stat label="Auto-recharge" value="0" hint="not enabled" />
-        <Stat label="Agents" value="3 / 3" hint="one per job" />
-        <Stat label="Overage" value="$0.00" hint="none this cycle" />
-      </div>
-
-      <Card className="p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-[11.5px] font-medium">Credits per day</p>
-            <p className="text-[9.5px] text-ink-400">November 2026 · UTC</p>
-          </div>
-          <Badge tone="accent">24% of plan</Badge>
-        </div>
-        <div className="mt-4 flex h-[120px] items-end gap-1">
-          {days.map((d, i) => (
-            <div key={i} className="group flex flex-1 flex-col items-center justify-end gap-1">
-              <div
-                className={`w-full rounded-t-sm ${
-                  d === 0 ? "bg-ink-100" : d === max ? "bg-ink-900" : "bg-ink-300"
-                } hover:bg-ink-900`}
-                style={{ height: `${Math.max(4, (d / max) * 96)}px` }}
-                title={`${d} credits`}
-              />
-            </div>
+  const { workspace } = useAuth();
+  const [period, setPeriod] = useState("month");
+  const [result, setResult] = useState<{ path: string; data: Usage }>();
+  const [failure, setFailure] = useState<{ path: string; message: string }>();
+  const path = workspace ? `/v1/workspaces/${workspace.id}/usage?period=${period}` : "";
+  useEffect(() => {
+    if (!path) return;
+    let active = true;
+    setFailure(undefined);
+    api<Usage>(path).then((data) => {
+      if (active) setResult({ path, data });
+    }).catch((error) => {
+      if (active) setFailure({ path, message: error.message });
+    });
+    return () => { active = false; };
+  }, [path]);
+  const report = result?.path === path ? result.data : undefined;
+  function exportReport() {
+    if (!report) return;
+    const rows = [["Agent", "Credits", "Conversations"], ...report.agents.map((row) => [row.name, row.credits, row.conversations])];
+    const csv = rows.map((row) => row.map((value) => {
+      const safe = typeof value === "string" && /^[=+@\-\t\r]/.test(value) ? "'" + value : String(value);
+      return '"' + safe.replaceAll('"', '""') + '"';
+    }).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `usage-${report.from}-${report.through}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return <div className="mx-auto max-w-[1000px] space-y-4">
+    <PageHeader title="Usage" description="Credit ledger activity for your workspace." actions={<>
+      {[["month","This month"],["previous","Last month"],["90d","90d"]].map(([key,label]) => <Button key={key} aria-pressed={period === key} size="sm" variant={key === period ? "default" : "outline"} onClick={() => setPeriod(key)}>{label}</Button>)}
+      <Button size="sm" variant="outline" disabled={!report} onClick={exportReport}>Export CSV</Button>
+    </>} />
+    {failure?.path === path ? <p role="alert">{failure.message}</p> : !report ? <p>Loading usage…</p> : <Card className="space-y-4 p-4">
+      <h2 className="font-medium">Credits per agent</h2>
+      <p className="text-sm">{report.from} through {report.through} UTC · {report.agents.reduce((sum, row) => sum + row.credits, 0)} credits</p>
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>Agent</TableHead>
+            <TableHead>Credits</TableHead>
+            <TableHead>Conversations</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {report.agents.map((row) => (
+            <TableRow key={row.agent}>
+              <TableCell className="py-2">{row.name}</TableCell>
+              <TableCell>{row.credits}</TableCell>
+              <TableCell>{row.conversations}</TableCell>
+            </TableRow>
           ))}
-        </div>
-        <div className="mt-2 flex justify-between text-[9px] text-ink-400">
-          <span>Nov 1</span>
-          <span>Nov 15</span>
-          <span>Nov 29</span>
-        </div>
-      </Card>
-
-      <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
-        <Card className="overflow-hidden">
-          <div className="flex items-center justify-between border-b border-ink-200/80 px-4 py-2.5">
-            <p className="text-[11.5px] font-medium">Credits per agent</p>
-            <span className="text-[9.5px] text-ink-400">12 total</span>
-          </div>
-          <Table className="w-full text-left">
-            <TableHeader>
-              <TableRow className="border-b border-ink-200/70 text-[9px] uppercase tracking-[0.1em] text-ink-400">
-                <TableHead className="px-4 py-2 font-medium">Agent</TableHead>
-                <TableHead className="px-3 py-2 font-medium">Credits</TableHead>
-                <TableHead className="px-3 py-2 font-medium">Share</TableHead>
-                <TableHead className="px-3 py-2 font-medium">Conversations</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="divide-y divide-ink-200/60">
-              {perAgent.map((a) => (
-                <TableRow key={a.name} className="hover:bg-ink-50/50">
-                  <TableCell className="px-4 py-3 text-[10.5px] font-medium">{a.name}</TableCell>
-                  <TableCell className="px-3 py-3 text-[10.5px] text-ink-600">{a.credits}</TableCell>
-                  <TableCell className="px-3 py-3">
-                    <div className="flex items-center gap-2">
-                      <Meter value={a.share} className="w-16" />
-                      <span className="text-[9px] text-ink-400">{a.share}%</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="px-3 py-3 text-[10px] text-ink-400">{a.conversations}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Card>
-
-        <Card className="p-4">
-          <p className="text-[11.5px] font-medium">Usage alert</p>
-          <p className="mt-0.5 text-[9.5px] text-ink-500">
-            Email the workspace owner before credits run out.
-          </p>
-          <div className="mt-3 flex items-center gap-2">
-            <span className="text-[10px] text-ink-400">Alert at</span>
-            <Input
-              defaultValue="80"
-              className="h-8 w-14 rounded-lg border border-ink-200 px-2 text-[10.5px] focus:outline-none"
-             />
-            <span className="text-[10px] text-ink-400">% of plan</span>
-          </div>
-          <div className="mt-3 rounded-xl border border-ink-200 bg-[#FCFCFA] p-2.5">
-            <p className="text-[9px] uppercase tracking-[0.12em] text-ink-400">Recipients</p>
-            <p className="mt-1 text-[10px] text-ink-700">um.waqas.khan@gmail.com</p>
-          </div>
-          <Button variant="default" size="sm" className="mt-3 w-full rounded-lg bg-ink-900 py-1.5 text-[10px] font-medium text-white h-auto">
-            Save alert
-          </Button>
-          <div className="mt-3 border-t border-ink-200/70 pt-2.5">
-            <p className="text-[9px] uppercase tracking-[0.12em] text-ink-400">Next reset</p>
-            <p className="mt-0.5 text-[10.5px] font-medium">December 1, 2026</p>
-            <p className="text-[9px] text-ink-400">Unused plan credits do not roll over.</p>
-          </div>
-        </Card>
-      </div>
-
-      <Card className="flex flex-col items-start justify-between gap-3 p-4 sm:flex-row sm:items-center">
-        <div>
-          <p className="text-[11px] font-medium">Expecting more volume?</p>
-          <p className="mt-0.5 text-[9.5px] text-ink-500">
-            Auto-recharge adds credits when you fall below a threshold. They don&apos;t expire.
-          </p>
-        </div>
-        <Button variant="outline" size="sm" className="shrink-0 rounded-lg border border-ink-200 px-3 py-1.5 text-[10px] font-medium text-ink-700 h-auto">
-          Enable auto-recharge
-        </Button>
-      </Card>
-    </div>
-  );
+        </TableBody>
+      </Table>
+      {!report.agents.length && <p>No agents or usage in this period.</p>}
+    </Card>}
+  </div>;
 }

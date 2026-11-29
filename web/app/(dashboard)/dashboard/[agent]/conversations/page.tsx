@@ -1,150 +1,112 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useParams } from "next/navigation";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { Avatar, Badge, Card, cn } from "@/components/dashboard/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Check, Sparkle } from "@/components/icons";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FilterIcon, SearchIcon } from "@/components/dashboard/icons";
-import { Avatar, Badge, Card, cn } from "@/components/dashboard/ui";
-import { conversations } from "@/lib/mock";
 
-const statusTone = {
-  Resolved: "success",
-  Escalated: "warning",
-  Open: "accent",
-} as const;
+type Status = "open" | "resolved" | "escalated";
+type Conversation = { id: string; title: string; channel: "playground" | "web"; status: Status; preview: string; created_at: string; updated_at: string };
+type Message = { id: number; role: "user" | "assistant"; content: string; created_at: string };
+const statusLabels: Record<Status, string> = { open: "Open", resolved: "Resolved", escalated: "Escalated" };
+const statusTone: Record<Status, "accent" | "success" | "warning"> = { open: "accent", resolved: "success", escalated: "warning" };
 
 export default function ConversationsPage() {
-  const active = conversations[0];
+  const { workspace } = useAuth();
+  const { agent } = useParams<{ agent: string }>();
+  const base = workspace ? `/v1/workspaces/${workspace.id}/agents/${agent}/conversations` : "";
+  const [items, setItems] = useState<Conversation[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [selectedID, setSelectedID] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | Status>("all");
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [messagesLoading, setMessagesLoading] = useState(false);
 
-  return (
-    <div className="mx-auto max-w-[1250px]">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-[20px] font-semibold tracking-[-0.03em]">Conversations</h1>
-          <p className="text-[10.5px] text-ink-400">1,247 conversations · last 30 days</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 rounded-lg border border-ink-200 bg-white px-2.5 py-1.5">
-            <SearchIcon className="h-3.5 w-3.5 text-ink-400" />
-            <Input placeholder="Search conversations" className="w-[150px] bg-transparent text-[10.5px] placeholder:text-ink-400 focus:outline-none h-auto border-0 bg-transparent p-0 shadow-none focus-visible:ring-0"  />
-          </div>
-          <Button variant="outline" size="sm" className="rounded-lg border border-ink-200 bg-white p-1.5 text-ink-500 h-auto" aria-label="Filters">
-            <FilterIcon className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      </div>
+  const load = useCallback(async () => {
+    if (!base) return;
+    setLoading(true);
+    try {
+      const result = await api<{ conversations: Conversation[] }>(base);
+      const next = result.conversations || [];
+      setItems(next);
+      setSelectedID((current) => next.some((item) => item.id === current) ? current : next[0]?.id || "");
+      setError("");
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not load conversations"); }
+    finally { setLoading(false); }
+  }, [base]);
+  useEffect(() => { void load(); }, [load]);
 
-      <div className="grid gap-3 lg:grid-cols-[320px_1fr]">
-        {/* List */}
-        <Card className="overflow-hidden">
-          <div className="flex items-center gap-1 border-b border-ink-200/80 px-2 py-1.5">
-            {["All", "Resolved", "Escalated"].map((f, i) => (
-              <Button
-                key={f}
-                variant={i === 0 ? "secondary" : "ghost"}
-                size="sm"
-                className={cn(
-                  "h-auto rounded-md px-2 py-1 text-[9.5px] font-medium",
-                  i === 0 ? "bg-ink-100 text-ink-800" : "text-ink-400 hover:text-ink-700"
-                )}
-              >
-                {f}
-              </Button>
-            ))}
-            <span className="ml-auto text-[9px] text-ink-400">Today</span>
-          </div>
-          <div className="max-h-[620px] overflow-y-auto">
-            {conversations.map((c, i) => (
-              <div
-                key={c.id}
-                className={cn(
-                  "cursor-pointer border-b border-ink-200/60 px-3 py-3 transition hover:bg-ink-50/60",
-                  i === 0 && "bg-accent-soft/30"
-                )}
-              >
-                <div className="flex items-start gap-2.5">
-                  <Avatar name={c.name} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-[10.5px] font-medium">{c.name}</p>
-                      <span className="shrink-0 text-[8.5px] text-ink-400">{c.time}</span>
-                    </div>
-                    <p className="mt-0.5 truncate text-[9.5px] text-ink-500">{c.preview}</p>
-                    <div className="mt-1.5 flex items-center gap-1.5">
-                      <Badge tone={statusTone[c.status as keyof typeof statusTone]}>{c.status}</Badge>
-                      <span className="text-[8.5px] text-ink-400">{c.channel}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
+  useEffect(() => {
+    if (!base || !selectedID) { setMessages([]); return; }
+    let mounted = true;
+    setMessagesLoading(true);
+    api<{ messages: Message[] }>(`${base}/${selectedID}/messages`)
+      .then((result) => { if (mounted) setMessages(result.messages || []); })
+      .catch((err) => { if (mounted) setError(err instanceof Error ? err.message : "Could not load transcript"); })
+      .finally(() => { if (mounted) setMessagesLoading(false); });
+    return () => { mounted = false; };
+  }, [base, selectedID]);
 
-        {/* Transcript */}
-        <Card className="flex flex-col overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-200/80 px-4 py-2.5">
-            <div className="flex items-center gap-2.5">
-              <Avatar name={active.name} />
-              <div>
-                <p className="text-[11.5px] font-medium">{active.name}</p>
-                <p className="text-[9px] text-ink-400">{active.email} · {active.channel}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Badge tone="success">{active.resolution}</Badge>
-              <Badge tone="neutral">{active.sentiment}</Badge>
-            </div>
-          </div>
+  const visible = useMemo(() => items.filter((item) =>
+    (statusFilter === "all" || item.status === statusFilter) &&
+    `${item.title} ${item.preview} ${item.channel} ${item.status}`.toLowerCase().includes(query.toLowerCase())
+  ), [items, query, statusFilter]);
+  const active = items.find((item) => item.id === selectedID);
 
-          <div className="flex-1 space-y-3 overflow-y-auto bg-[#FCFCFA] p-4">
-            {active.messages.map((m, i) => (
-              <div key={i} className={cn("flex", m.role === "user" ? "justify-start" : "justify-end")}>
-                <div
-                  className={cn(
-                    "max-w-[78%] rounded-2xl px-3 py-2 text-[11px] leading-relaxed",
-                    m.role === "user"
-                      ? "rounded-tl-sm border border-ink-200/70 bg-white text-ink-700"
-                      : "rounded-tr-sm bg-ink-900 text-white"
-                  )}
-                >
-                  {m.text}
-                </div>
-              </div>
-            ))}
+  async function updateStatus(status: Status) {
+    if (!active) return;
+    try {
+      await api(`${base}/${active.id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+      setItems((previous) => previous.map((item) => item.id === active.id ? { ...item, status, updated_at: new Date().toISOString() } : item));
+      setError("");
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not update conversation"); }
+  }
 
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
-              <p className="flex items-center gap-1.5 text-[10px] font-medium text-emerald-800">
-                <Check className="h-3 w-3" /> Resolved by AI in 41 seconds
-              </p>
-              <p className="mt-0.5 text-[9.5px] text-emerald-900/60">
-                No human escalation · refund processed
-              </p>
-            </div>
+  async function removeActive() {
+    if (!active || !window.confirm(`Delete this conversation and its transcript?`)) return;
+    try {
+      await api(`${base}/${active.id}`, { method: "DELETE" });
+      const remaining = items.filter((item) => item.id !== active.id);
+      setItems(remaining);
+      setSelectedID(remaining[0]?.id || "");
+      setError("");
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not delete conversation"); }
+  }
 
-            <div className="rounded-xl border border-ink-200/70 bg-white p-3">
-              <p className="text-[9px] font-medium uppercase tracking-[0.12em] text-ink-400">
-                Action trace
-              </p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {active.actions.map((a) => (
-                  <span key={a} className="rounded-md border border-ink-200 bg-[#FCFCFA] px-1.5 py-1 font-mono text-[8.5px] text-ink-600">
-                    {a}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="border-t border-ink-200/80 p-3">
-            <div className="flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-3 py-2">
-              <Sparkle className="h-3.5 w-3.5 text-ink-300" />
-              <span className="flex-1 text-[10px] text-ink-400">Reply as a human, or take over…</span>
-              <Button variant="default" size="sm" className="rounded-lg bg-ink-900 px-2.5 py-1 text-[9.5px] font-medium text-white h-auto">
-                Take over
-              </Button>
-            </div>
-          </div>
-        </Card>
-      </div>
+  return <div className="mx-auto max-w-[1250px] space-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div><h1 className="text-[20px] font-semibold tracking-[-0.03em]">Conversations</h1><p className="text-[10.5px] text-ink-400">Saved chats from this agent’s playground and web channel.</p></div>
+      <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 py-2 text-xs h-auto"><FilterIcon className="h-3 w-3" /> Refresh</Button>
     </div>
-  );
+    {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+    <div className="grid gap-3 lg:grid-cols-[330px_1fr]">
+      <Card className="overflow-hidden">
+        <div className="space-y-3 border-b border-ink-200/80 p-3">
+          <div className="flex items-center gap-2"><p className="text-sm font-medium">Inbox</p><Badge>{items.length}</Badge></div>
+          <div className="flex items-center gap-2 rounded-lg border border-ink-200 bg-white px-2.5 py-1.5"><SearchIcon className="h-3.5 w-3.5 text-ink-400" /><Input aria-label="Search conversations" placeholder="Search conversations" value={query} onChange={(event) => setQuery(event.target.value)} className="h-auto border-0 bg-transparent p-0 text-xs shadow-none focus-visible:ring-0" /></div>
+          <div className="flex gap-1">{(["all", "open", "resolved", "escalated"] as const).map((filter) => <Button key={filter} variant={statusFilter === filter ? "secondary" : "ghost"} size="sm" onClick={() => setStatusFilter(filter)} className={cn("h-auto rounded-md px-2 py-1 text-[10px]", statusFilter === filter && "bg-ink-100 text-ink-800")}>{filter === "all" ? "All" : statusLabels[filter]}</Button>)}</div>
+        </div>
+        <div className="max-h-[660px] overflow-y-auto">
+          {loading ? <p className="p-4 text-sm text-ink-500">Loading conversations…</p> : visible.length === 0 ? <p className="p-5 text-sm text-ink-500">{items.length ? "No conversations match these filters." : "No conversations yet. Messages sent through the playground or enabled chat link will appear here."}</p> : visible.map((item) => <Button key={item.id} type="button" variant="ghost" onClick={() => setSelectedID(item.id)} className={cn("block h-auto w-full justify-start rounded-none border-b border-ink-200/60 px-3 py-3 text-left transition hover:bg-ink-50/60", selectedID === item.id && "bg-accent-soft/30")}>
+            <div className="flex items-start gap-2.5"><Avatar name={item.title || "Visitor"} /><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><p className="truncate text-[11px] font-medium">{item.title}</p><time className="shrink-0 text-[9px] text-ink-400" dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleDateString()}</time></div><p className="mt-1 line-clamp-2 text-[10px] text-ink-500">{item.preview}</p><div className="mt-2 flex items-center gap-1.5"><Badge tone={statusTone[item.status]}>{statusLabels[item.status]}</Badge><span className="text-[9px] capitalize text-ink-400">{item.channel === "web" ? "Web chat" : "Playground"}</span></div></div></div>
+          </Button>)}
+        </div>
+      </Card>
+
+      <Card className="flex min-h-[520px] flex-col overflow-hidden">
+        {!active ? <div className="grid flex-1 place-items-center p-8 text-center text-sm text-ink-500">Select a conversation to view its transcript.</div> : <>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-200/80 px-4 py-3"><div className="flex items-center gap-2.5"><Avatar name={active.title || "Visitor"} /><div><p className="text-sm font-medium">{active.title}</p><p className="text-[10px] capitalize text-ink-400">{active.channel === "web" ? "Web chat" : "Playground"} · Started {new Date(active.created_at).toLocaleString()}</p></div></div><div className="flex items-center gap-2"><Badge tone={statusTone[active.status]}>{statusLabels[active.status]}</Badge><Select value={active.status} onValueChange={(value) => void updateStatus(value as Status)}><SelectTrigger aria-label="Conversation status" className="h-8 w-36 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="open">Open</SelectItem><SelectItem value="resolved">Resolved</SelectItem><SelectItem value="escalated">Escalated</SelectItem></SelectContent></Select><Button variant="outline" size="sm" onClick={() => void removeActive()} className="h-auto border-red-200 px-2.5 py-1.5 text-xs text-red-700">Delete</Button></div></div>
+          <div className="flex-1 space-y-3 overflow-y-auto bg-[#FCFCFA] p-4" aria-live="polite">{messagesLoading ? <p className="text-sm text-ink-500">Loading transcript…</p> : messages.map((message) => <div key={message.id} className={cn("flex", message.role === "user" ? "justify-start" : "justify-end")}><div className={cn("max-w-[78%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-[11px] leading-relaxed", message.role === "user" ? "rounded-tl-sm border border-ink-200/70 bg-white text-ink-700" : "rounded-tr-sm bg-ink-900 text-white")}><p>{message.content}</p><time className={cn("mt-1 block text-[8px] opacity-60", message.role === "assistant" && "text-right")} dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString()}</time></div></div>)}</div>
+          <p className="border-t border-ink-200/80 p-3 text-xs text-ink-400">Human replies and live takeover are not available until a staffed channel is connected.</p>
+        </>}
+      </Card>
+    </div>
+  </div>;
 }

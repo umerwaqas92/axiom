@@ -19,8 +19,16 @@ type API struct {
 
 func Register(api huma.API, svc *Service, authSvc *auth.Service) {
 	a := &API{svc: svc, auth: authSvc}
+	huma.Register(api, huma.Operation{OperationID: "workspace-usage", Method: http.MethodGet, Path: "/v1/workspaces/{workspaceID}/usage"}, a.usage)
 	a.registerSources(api)
+	a.registerKeys(api)
+	a.registerChannels(api)
 	a.registerInstructions(api)
+	a.registerContacts(api)
+	a.registerConversations(api)
+	a.registerAnalytics(api)
+	a.registerProcedures(api)
+	a.registerTests(api)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "list-agents",
@@ -38,6 +46,14 @@ func Register(api huma.API, svc *Service, authSvc *auth.Service) {
 		Tags:          []string{"agents"},
 		DefaultStatus: http.StatusCreated,
 	}, a.create)
+
+	huma.Register(api, huma.Operation{OperationID: "rename-agent", Method: http.MethodPatch, Path: "/v1/workspaces/{workspaceID}/agents/{agentID}"}, a.renameAgent)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "delete-agent",
+		Method:      http.MethodDelete,
+		Path:        "/v1/workspaces/{workspaceID}/agents/{agentID}",
+	}, a.deleteAgent)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "get-agent",

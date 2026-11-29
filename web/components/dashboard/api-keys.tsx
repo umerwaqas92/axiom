@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { Check, Plus, X } from "lucide-react";
 
 import { Badge, Card, PageHeader } from "@/components/dashboard/ui";
@@ -31,56 +33,43 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-type Key = {
-  id: string;
-  name: string;
-  prefix: string;
-  created: string;
-  lastUsed: string;
-  scope: string;
-};
+type Key = { id: string; name: string; prefix: string; scopes: string[]; created_at: string; last_used_at: string | null };
 
 const SCOPES = ["Full access", "Read only", "Conversations only"];
 
-const initialKeys: Key[] = [
-  {
-    id: "k1",
-    name: "Production server",
-    prefix: "axm_live_7f2a",
-    created: "Jun 2, 2026",
-    lastUsed: "2m ago",
-    scope: "Full access",
-  },
-];
 
 export function ApiKeys() {
-  const [keys, setKeys] = useState<Key[]>(initialKeys);
+  const { workspace } = useAuth();
+  const [keys, setKeys] = useState<Key[]>([]);
+  const [error, setError] = useState("");
+  const path = workspace ? `/v1/workspaces/${workspace.id}/api-keys` : "";
+  const refresh = useCallback(async () => {
+    if (!path) return;
+    try { const result = await api<{keys:Key[]}>(path); setKeys(result.keys); setError(""); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load keys"); }
+  }, [path]);
+  useEffect(() => { void refresh(); }, [refresh]);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [scope, setScope] = useState(SCOPES[0]);
   const [createdKey, setCreatedKey] = useState("");
   const [copied, setCopied] = useState(false);
-  const [revoked, setRevoked] = useState<string[]>([]);
 
-  function create() {
-    if (!name.trim()) return;
-    const suffix = Math.random().toString(36).slice(2, 8);
-    const full = `axm_live_${suffix}${Math.random().toString(36).slice(2, 18)}`;
-    setKeys((k) => [
-      {
-        id: `k${Date.now()}`,
-        name: name.trim(),
-        prefix: full.slice(0, 14),
-        created: "Just now",
-        lastUsed: "Never",
-        scope,
-      },
-      ...k,
-    ]);
-    setCreatedKey(full);
-    setOpen(false);
-    setName("");
-    setScope(SCOPES[0]);
+
+  async function create() {
+    if (!name.trim() || !path) return;
+    try {
+      const result = await api<{key:Key;secret:string}>(path,{method:"POST",body:JSON.stringify({name:name.trim(),scope:scope === "Full access" ? "full" : scope === "Read only" ? "read" : "conversations"})});
+      setCreatedKey(result.secret);
+      setOpen(false);
+      setName("");
+      await refresh();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not create key"); }
+  }
+
+  async function revoke(id: string) {
+    try { await api(`${path}/${id}`,{method:"DELETE"}); await refresh(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not revoke key"); }
   }
 
   function copy() {
@@ -102,6 +91,7 @@ export function ApiKeys() {
         }
       />
 
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {createdKey && (
         <Card className="border-emerald-200 bg-emerald-50/40 p-4">
           <div className="flex items-start justify-between gap-3">
@@ -168,19 +158,20 @@ export function ApiKeys() {
                   {k.prefix}••••
                 </TableCell>
                 <TableCell className="px-3 py-2.5">
-                  <Badge tone={k.scope === "Full access" ? "accent" : "neutral"}>{k.scope}</Badge>
+                  <Badge tone={k.scopes[0] === "full" ? "accent" : "neutral"}>
+                    {SCOPES.find((s) => s.toLowerCase().startsWith(k.scopes[0])) ?? k.scopes[0]}
+                  </Badge>
                 </TableCell>
-                <TableCell className="px-3 py-2.5 text-[10px] text-ink-400">{k.created}</TableCell>
-                <TableCell className="px-3 py-2.5 text-[10px] text-ink-400">{k.lastUsed}</TableCell>
+                <TableCell className="px-3 py-2.5 text-[10px] text-ink-400">{new Date(k.created_at).toLocaleDateString()}</TableCell>
+                <TableCell className="px-3 py-2.5 text-[10px] text-ink-400">{k.last_used_at ? new Date(k.last_used_at).toLocaleString() : "Never"}</TableCell>
                 <TableCell className="px-3 py-2.5 text-right">
                   <Button
                     variant="link"
                     size="sm"
-                    onClick={() => setRevoked((r) => [...r, k.id])}
-                    disabled={revoked.includes(k.id)}
+                    onClick={() => void revoke(k.id)}
                     className="h-auto p-0 text-[9.5px] text-red-600 hover:text-red-700 disabled:text-ink-300"
                   >
-                    {revoked.includes(k.id) ? "Revoked" : "Revoke"}
+                    Revoke
                   </Button>
                 </TableCell>
               </TableRow>
@@ -194,33 +185,6 @@ export function ApiKeys() {
             )}
           </TableBody>
         </Table>
-      </Card>
-
-      <Card className="p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[11.5px] font-medium">CLI sessions</p>
-            <p className="text-[9.5px] text-ink-400">
-              Devices paired with the Axiom CLI. Revoking signs the device out.
-            </p>
-          </div>
-          <Button variant="outline" size="sm" className="px-2.5 text-[9.5px] text-ink-600">
-            Pair device
-          </Button>
-        </div>
-        <div className="mt-3 flex items-center justify-between rounded-xl border border-ink-200 bg-[#FCFCFA] p-3">
-          <div>
-            <p className="text-[10.5px] font-medium">umer-macbook</p>
-            <p className="text-[9px] text-ink-400">macOS · paired 3 days ago · last active 2h ago</p>
-          </div>
-          <Button
-            variant="link"
-            size="sm"
-            className="h-auto p-0 text-[9.5px] text-red-600 hover:text-red-700"
-          >
-            Revoke
-          </Button>
-        </div>
       </Card>
 
       <Card className="bg-[#FCFCFA] p-4">

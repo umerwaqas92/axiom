@@ -1,181 +1,78 @@
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+"use client";
 
-import { Button } from "@/components/ui/button";
-import { AnalyticsIcon, DownloadIcon } from "@/components/dashboard/icons";
+import { useEffect, useMemo, useState } from "react";
+import { useParams } from "next/navigation";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { Badge, Card, PageHeader, Stat } from "@/components/dashboard/ui";
-import { analytics, conversations } from "@/lib/mock";
+import { Button } from "@/components/ui/button";
+import { DownloadIcon } from "@/components/dashboard/icons";
+
+type Analytics = { days: number; total: number; open: number; resolved: number; escalated: number; messages: number; web: number; playground: number; daily: { day: string; count: number }[] };
+const empty: Analytics = { days: 30, total: 0, open: 0, resolved: 0, escalated: 0, messages: 0, web: 0, playground: 0, daily: [] };
 
 export default function AnalyticsPage() {
-  const max = Math.max(...analytics.daily.map((d) => d.value));
+  const { workspace } = useAuth();
+  const { agent } = useParams<{ agent: string }>();
+  const base = workspace ? `/v1/workspaces/${workspace.id}/agents/${agent}/analytics` : "";
+  const [days, setDays] = useState(30);
+  const [data, setData] = useState<Analytics>(empty);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
-  return (
-    <div className="mx-auto max-w-[1150px] space-y-4">
-      <PageHeader
-        title="Analytics"
-        description="What the agent resolved, and where it needs help."
-        actions={
-          <>
-            <div className="flex rounded-lg border border-ink-200 bg-white p-0.5">
-              {["7d", "30d", "90d"].map((r, i) => (
-                <Button
-                  key={r}
-                  variant={i === 0 ? "default" : "ghost"}
-                  size="sm"
-                  className={`h-auto rounded-md px-2.5 py-1 text-[10px] font-medium ${
-                    i === 0 ? "bg-ink-900 text-white" : "text-ink-500 hover:text-ink-800"
-                  }`}
-                >
-                  {r}
-                </Button>
-              ))}
-            </div>
-            <Button variant="outline" size="sm" className="inline-flex items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[10.5px] font-medium text-ink-600 h-auto">
-              <DownloadIcon className="h-3 w-3" /> Export
-            </Button>
-          </>
-        }
-      />
+  useEffect(() => {
+    if (!base) return;
+    let mounted = true;
+    setLoading(true);
+    api<Analytics>(`${base}?days=${days}`)
+      .then((result) => { if (mounted) { setData(result); setError(""); } })
+      .catch((err) => { if (mounted) setError(err instanceof Error ? err.message : "Could not load analytics"); })
+      .finally(() => { if (mounted) setLoading(false); });
+    return () => { mounted = false; };
+  }, [base, days]);
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Resolution rate" value={analytics.resolution} trend="+3.2%" tone="success" hint="vs previous 7 days" />
-        <Stat label="Conversations" value={analytics.conversations} trend="+8.1%" tone="success" hint="across all channels" />
-        <Stat label="Escalation rate" value={analytics.escalation} trend="-1.4%" tone="success" hint="lower is better" />
-        <Stat label="CSAT" value={analytics.csat} trend="+0.2" tone="success" hint="from 312 ratings" />
-      </div>
+  const max = Math.max(1, ...data.daily.map((item) => item.count));
+  const resolutionRate = data.total ? `${Math.round(data.resolved / data.total * 100)}%` : "—";
+  const escalationRate = data.total ? `${Math.round(data.escalated / data.total * 100)}%` : "—";
+  const channels = useMemo(() => [
+    { name: "Web chat", count: data.web },
+    { name: "Playground", count: data.playground },
+  ], [data.playground, data.web]);
 
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <Card className="p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[11.5px] font-medium">Conversations</p>
-              <p className="text-[9.5px] text-ink-400">Nov 22 – Nov 28</p>
-            </div>
-            <Badge tone="accent">
-              <AnalyticsIcon className="h-3 w-3" /> 1,247 total
-            </Badge>
-          </div>
-          <div className="mt-5 flex h-[150px] items-end gap-2">
-            {analytics.daily.map((d) => (
-              <div key={d.day} className="group flex flex-1 flex-col items-center gap-1.5">
-                <span className="text-[8.5px] font-medium text-ink-400 opacity-0 transition group-hover:opacity-100">
-                  {d.value}
-                </span>
-                <div
-                  className="w-full rounded-t-md bg-ink-200 transition group-hover:bg-ink-900"
-                  style={{ height: `${(d.value / max) * 110}px` }}
-                />
-                <span className="text-[8.5px] text-ink-400">{d.day}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
+  function exportCSV() {
+    const rows = [["Date", "Conversations"], ...data.daily.map((item) => [item.day, String(item.count)])];
+    const csv = rows.map((row) => row.map((value) => `"${value.replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const link = document.createElement("a"); link.href = url; link.download = `agent-analytics-${days}d.csv`; link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
 
-        <Card className="p-4">
-          <p className="text-[11.5px] font-medium">Sentiment</p>
-          <p className="text-[9.5px] text-ink-400">Across 1,247 conversations</p>
-          <div className="mt-4 flex h-2.5 overflow-hidden rounded-full">
-            <div className="w-[62%] bg-emerald-500" />
-            <div className="w-[24%] bg-ink-300" />
-            <div className="w-[10%] bg-amber-400" />
-            <div className="w-[4%] bg-red-400" />
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {[
-              ["Positive", "62%", "bg-emerald-500"],
-              ["Neutral", "24%", "bg-ink-300"],
-              ["Frustrated", "10%", "bg-amber-400"],
-              ["Negative", "4%", "bg-red-400"],
-            ].map(([l, v, c]) => (
-              <div key={l} className="flex items-center gap-1.5 text-[10px]">
-                <span className={`h-1.5 w-1.5 rounded-full ${c}`} />
-                <span className="flex-1 text-ink-500">{l}</span>
-                <span className="font-medium text-ink-700">{v}</span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-3 rounded-lg border border-ink-200/70 bg-[#FCFCFA] p-2.5 text-[9.5px] leading-relaxed text-ink-500">
-            14 negative conversations mentioned duplicate charges. Billing is the top
-            driver this week.
-          </div>
-        </Card>
-      </div>
+  return <div className="mx-auto max-w-[1150px] space-y-4">
+    <PageHeader title="Analytics" description="Conversation volume and status for this agent." actions={<>
+      <div className="flex rounded-lg border border-ink-200 bg-white p-0.5">{[7, 30, 90].map((range) => <Button key={range} variant={days === range ? "default" : "ghost"} size="sm" onClick={() => setDays(range)} className={`h-auto rounded-md px-2.5 py-1 text-[10px] font-medium ${days === range ? "bg-ink-900 text-white" : "text-ink-500"}`}>{range}d</Button>)}</div>
+      <Button variant="outline" size="sm" onClick={exportCSV} disabled={!data.daily.length} className="inline-flex items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[10.5px] font-medium text-ink-600 h-auto"><DownloadIcon className="h-3 w-3" /> Export CSV</Button>
+    </>} />
+    {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <Stat label="Conversations" value={loading ? "…" : data.total.toLocaleString()} hint={`last ${days} days`} />
+      <Stat label="Resolution rate" value={loading ? "…" : resolutionRate} hint={`${data.resolved} resolved`} />
+      <Stat label="Escalation rate" value={loading ? "…" : escalationRate} hint={`${data.escalated} escalated`} />
+      <Stat label="Messages" value={loading ? "…" : data.messages.toLocaleString()} hint="saved transcript turns" />
+    </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-4">
-          <div className="flex items-center justify-between">
-            <p className="text-[11.5px] font-medium">Topics</p>
-            <Button variant="ghost" size="sm" className="text-[10px] text-ink-400 hover:text-ink-700 h-auto">Manage</Button>
-          </div>
-          <div className="mt-3 space-y-2.5">
-            {analytics.topics.map((t) => (
-              <div key={t.name}>
-                <div className="flex items-center justify-between text-[10.5px]">
-                  <span className="text-ink-600">{t.name}</span>
-                  <span className="text-ink-400">{t.count}</span>
-                </div>
-                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-ink-100">
-                  <div className="h-full rounded-full bg-ink-900" style={{ width: `${t.pct}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        <Card className="p-4">
-          <p className="text-[11.5px] font-medium">Actions used</p>
-          <div className="mt-2 overflow-x-auto">
-            <Table className="w-full min-w-[340px] text-left">
-              <TableHeader>
-                <TableRow className="border-b border-ink-200/70 text-[9px] uppercase tracking-[0.1em] text-ink-400">
-                  <TableHead className="py-1.5 font-medium">Action</TableHead>
-                  <TableHead className="py-1.5 font-medium">Calls</TableHead>
-                  <TableHead className="py-1.5 font-medium">Success</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody className="divide-y divide-ink-200/60">
-                {analytics.actions.map((a) => (
-                  <TableRow key={a.name} className="text-[10.5px]">
-                    <TableCell className="py-2 font-mono text-[9.5px] text-ink-700">{a.name}</TableCell>
-                    <TableCell className="py-2 text-ink-500">{a.calls}</TableCell>
-                    <TableCell className="py-2 text-emerald-600">{a.success}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </Card>
-      </div>
-
+    <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
       <Card className="p-4">
-        <div className="flex items-center justify-between">
-          <p className="text-[11.5px] font-medium">Recent conversations</p>
-          <a href="#" className="text-[10px] text-ink-400 hover:text-ink-700">View all</a>
-        </div>
-        <div className="mt-2 divide-y divide-ink-200/60">
-          {conversations.slice(0, 3).map((c) => (
-            <div key={c.id} className="flex items-center gap-3 py-2.5">
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-ink-100 text-[9px] font-semibold text-ink-600">
-                {c.name.split(" ").map((p) => p[0]).join("")}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[10.5px] font-medium">{c.name}</p>
-                <p className="truncate text-[9.5px] text-ink-400">{c.preview}</p>
-              </div>
-              <Badge tone={c.status === "Resolved" ? "success" : c.status === "Escalated" ? "warning" : "neutral"}>
-                {c.status}
-              </Badge>
-              <span className="text-[9px] text-ink-400">{c.time}</span>
-            </div>
-          ))}
-        </div>
+        <div className="flex items-center justify-between"><div><p className="text-sm font-medium">Conversations by day</p><p className="text-xs text-ink-400">UTC calendar days · last {days} days</p></div><Badge tone="accent">{data.total.toLocaleString()} total</Badge></div>
+        {loading ? <p className="py-12 text-center text-sm text-ink-400">Loading analytics…</p> : data.total === 0 ? <p className="py-12 text-center text-sm text-ink-500">No conversations in this period yet.</p> : <div className="mt-5 overflow-x-auto"><div className="flex h-[180px] min-w-full items-end gap-1" style={{ minWidth: days > 30 ? `${days * 9}px` : undefined }}>
+          {data.daily.map((item, index) => <div key={item.day} className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-1.5" title={`${item.day}: ${item.count} conversations`}><span className="text-[8px] text-ink-400 opacity-0 group-hover:opacity-100">{item.count}</span><div className="w-full min-w-[3px] rounded-t-sm bg-ink-300 transition group-hover:bg-ink-900" style={{ height: `${Math.max(item.count ? 3 : 1, item.count / max * 125)}px` }} /><span className="whitespace-nowrap text-[8px] text-ink-400">{index === 0 || index === data.daily.length - 1 || index % Math.ceil(days / 7) === 0 ? new Date(`${item.day}T00:00:00Z`).toLocaleDateString(undefined, { month: "numeric", day: "numeric", timeZone: "UTC" }) : ""}</span></div>)}
+        </div></div>}
+      </Card>
+      <Card className="p-4">
+        <p className="text-sm font-medium">Conversation status</p><p className="text-xs text-ink-400">Current status for chats started in this period</p>
+        <div className="mt-4 space-y-3">{([ ["Open", data.open, "bg-sky-500"], ["Resolved", data.resolved, "bg-emerald-500"], ["Escalated", data.escalated, "bg-amber-500"] ] as [string, number, string][]).map(([label, count, color]) => <div key={label}><div className="flex justify-between text-xs"><span className="text-ink-600">{label}</span><span className="font-medium">{count}</span></div><div className="mt-1 h-2 overflow-hidden rounded-full bg-ink-100"><div className={`h-full ${color}`} style={{ width: `${data.total ? count / data.total * 100 : 0}%` }} /></div></div>)}</div>
+        <div className="mt-5 border-t border-ink-200 pt-4"><p className="text-xs font-medium">Channels</p><div className="mt-2 space-y-2">{channels.map((channel) => <div key={channel.name} className="flex justify-between text-xs"><span className="text-ink-500">{channel.name}</span><span className="font-medium">{channel.count}</span></div>)}</div></div>
       </Card>
     </div>
-  );
+    <p className="text-xs text-ink-400">Metrics reflect chats stored by the playground and public web chat. Sentiment and CSAT are not collected, so they are omitted here.</p>
+  </div>;
 }

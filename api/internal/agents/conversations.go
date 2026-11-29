@@ -1,0 +1,209 @@
+package agents
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+var errConversationMissing = errors.New("conversation not found")
+
+type conversation struct {
+	ID        uuid.UUID `json:"id"`
+	Title     string    `json:"title"`
+	Channel   string    `json:"channel"`
+	Status    string    `json:"status"`
+	Preview   string    `json:"preview"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+type conversationListOutput struct {
+	Body struct {
+		Conversations []conversation `json:"conversations"`
+	}
+}
+type conversationMessagesInput struct {
+	GetInput
+	ConversationID uuid.UUID `path:"conversationID"`
+}
+type conversationMessage struct {
+	ID        int64     `json:"id"`
+	Role      string    `json:"role"`
+	Content   string    `json:"content"`
+	CreatedAt time.Time `json:"created_at"`
+}
+type conversationMessagesOutput struct {
+	Body struct {
+		Messages []conversationMessage `json:"messages"`
+	}
+}
+type conversationStatusInput struct {
+	GetInput
+	ConversationID uuid.UUID `path:"conversationID"`
+	Body           struct {
+		Status string `json:"status" enum:"open,resolved,escalated"`
+	}
+}
+type conversationStatusOutput struct {
+	Body struct {
+		Status string `json:"status"`
+	}
+}
+type conversationDeleteInput struct {
+	GetInput
+	ConversationID uuid.UUID `path:"conversationID"`
+}
+
+func (a *API) registerConversations(api huma.API) {
+	const path = "/v1/workspaces/{workspaceID}/agents/{agentID}/conversations"
+	huma.Register(api, huma.Operation{OperationID: "list-conversations", Method: "GET", Path: path}, a.listConversations)
+	huma.Register(api, huma.Operation{OperationID: "delete-agent-conversations", Method: "DELETE", Path: path}, a.deleteAgentConversations)
+	huma.Register(api, huma.Operation{OperationID: "get-conversation-messages", Method: "GET", Path: path + "/{conversationID}/messages"}, a.conversationMessages)
+	huma.Register(api, huma.Operation{OperationID: "update-conversation-status", Method: "PATCH", Path: path + "/{conversationID}"}, a.updateConversationStatus)
+	huma.Register(api, huma.Operation{OperationID: "delete-conversation", Method: "DELETE", Path: path + "/{conversationID}"}, a.deleteConversation)
+}
+
+type deleteConversationsOutput struct {
+	Body struct {
+		Deleted int64 `json:"deleted"`
+	}
+}
+
+func (a *API) deleteAgentConversations(ctx context.Context, in *GetInput) (*deleteConversationsOutput, error) {
+	agentID, err := a.authorizedAgent(ctx, *in, true)
+	if err != nil {
+		return nil, err
+	}
+	out := &deleteConversationsOutput{}
+	tag, err := a.svc.DB.Exec(ctx, "delete from axiom_conversations where agent_id=$1", agentID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not delete conversations", err)
+	}
+	out.Body.Deleted = tag.RowsAffected()
+	return out, nil
+}
+
+func (a *API) saveConversationTurn(ctx context.Context, agentID uuid.UUID, existing *uuid.UUID, channel, userText, reply string) (uuid.UUID, error) {
+	tx, err := a.svc.DB.Begin(ctx)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var id uuid.UUID
+	if existing == nil {
+		title := strings.TrimSpace(userText)
+		if runes := []rune(title); len(runes) > 120 {
+			title = string(runes[:120])
+		}
+		if title == "" {
+			title = "New conversation"
+		}
+		err = tx.QueryRow(ctx, `insert into axiom_conversations(agent_id,channel,title) values($1,$2,$3) returning id`, agentID, channel, title).Scan(&id)
+	} else {
+		err = tx.QueryRow(ctx, `update axiom_conversations set updated_at=now() where id=$1 and agent_id=$2 and channel=$3 returning id`, *existing, agentID, channel).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return uuid.Nil, errConversationMissing
+		}
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if _, err = tx.Exec(ctx, `insert into axiom_conversation_messages(conversation_id,role,content) values($1,'user',$2),($1,'assistant',$3)`, id, userText, reply); err != nil {
+		return uuid.Nil, err
+	}
+	var workspaceID uuid.UUID
+	if err = tx.QueryRow(ctx, `select workspace_id from axiom_agents where id=$1`, agentID).Scan(&workspaceID); err != nil {
+		return uuid.Nil, err
+	}
+	if _, err = tx.Exec(ctx, `insert into axiom_credit_ledger(workspace_id,agent_id,conversation_id,kind,amount) values($1,$2,$3,'chat',1)`, workspaceID, agentID, id); err != nil {
+		return uuid.Nil, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return uuid.Nil, err
+	}
+	return id, nil
+}
+
+func (a *API) listConversations(ctx context.Context, in *GetInput) (*conversationListOutput, error) {
+	agentID, err := a.authorizedAgent(ctx, *in, false)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := a.svc.DB.Query(ctx, `select c.id,c.title,c.channel,c.status,
+ coalesce((select left(m.content,240) from axiom_conversation_messages m where m.conversation_id=c.id order by m.id desc limit 1),''),
+ c.created_at,c.updated_at
+ from axiom_conversations c where c.agent_id=$1 order by c.updated_at desc limit 200`, agentID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not load conversations", err)
+	}
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[conversation])
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not read conversations", err)
+	}
+	out := &conversationListOutput{}
+	out.Body.Conversations = items
+	return out, nil
+}
+
+func (a *API) conversationMessages(ctx context.Context, in *conversationMessagesInput) (*conversationMessagesOutput, error) {
+	agentID, err := a.authorizedAgent(ctx, in.GetInput, false)
+	if err != nil {
+		return nil, err
+	}
+	var exists bool
+	if err = a.svc.DB.QueryRow(ctx, "select exists(select 1 from axiom_conversations where id=$1 and agent_id=$2)", in.ConversationID, agentID).Scan(&exists); err != nil {
+		return nil, huma.Error500InternalServerError("Could not load conversation", err)
+	}
+	if !exists {
+		return nil, huma.Error404NotFound("Conversation not found")
+	}
+	rows, err := a.svc.DB.Query(ctx, `select m.id,m.role,m.content,m.created_at from axiom_conversation_messages m join axiom_conversations c on c.id=m.conversation_id where c.id=$1 and c.agent_id=$2 order by m.id`, in.ConversationID, agentID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not load messages", err)
+	}
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[conversationMessage])
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not read messages", err)
+	}
+	out := &conversationMessagesOutput{}
+	out.Body.Messages = items
+	return out, nil
+}
+
+func (a *API) updateConversationStatus(ctx context.Context, in *conversationStatusInput) (*conversationStatusOutput, error) {
+	agentID, err := a.authorizedAgent(ctx, in.GetInput, true)
+	if err != nil {
+		return nil, err
+	}
+	var status string
+	err = a.svc.DB.QueryRow(ctx, `update axiom_conversations set status=$3,updated_at=now() where id=$1 and agent_id=$2 returning status`, in.ConversationID, agentID, in.Body.Status).Scan(&status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, huma.Error404NotFound("Conversation not found")
+	}
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not update conversation", err)
+	}
+	out := &conversationStatusOutput{}
+	out.Body.Status = status
+	return out, nil
+}
+
+func (a *API) deleteConversation(ctx context.Context, in *conversationDeleteInput) (*struct{}, error) {
+	agentID, err := a.authorizedAgent(ctx, in.GetInput, true)
+	if err != nil {
+		return nil, err
+	}
+	tag, err := a.svc.DB.Exec(ctx, "delete from axiom_conversations where id=$1 and agent_id=$2", in.ConversationID, agentID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not delete conversation", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, huma.Error404NotFound("Conversation not found")
+	}
+	return nil, nil
+}

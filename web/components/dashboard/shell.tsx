@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,
@@ -43,7 +43,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
 import {
   Sidebar,
   SidebarContent,
@@ -75,27 +77,29 @@ type NavItem = {
 const ROLES = AGENT_ROLES;
 
 function buildNav(agentId: string) {
-  const base = `/dashboard/${agentId}`;
+  const at = (page: string) => (agentId ? `/dashboard/${agentId}/${page}` : "/dashboard");
   return {
-    primary: [{ label: "Playground", href: `${base}/playground`, icon: Play }] as NavItem[],
+    primary: [{ label: "Playground", href: at("playground"), icon: Play }] as NavItem[],
     build: [
-      { label: "Instructions", href: `${base}/instructions`, icon: BookOpen },
-      { label: "Data Sources", href: `${base}/sources`, icon: Database },
-      { label: "Actions", href: `${base}/actions`, icon: Zap },
-      { label: "Procedures", href: `${base}/procedures`, icon: Workflow },
+      { label: "Instructions", href: at("instructions"), icon: BookOpen },
+      { label: "Data Sources", href: at("sources"), icon: Database },
+      { label: "Actions", href: at("actions"), icon: Zap },
+      { label: "Procedures", href: at("procedures"), icon: Workflow },
     ] as NavItem[],
     operate: [
-      { label: "Conversations", href: `${base}/conversations`, icon: MessagesSquare },
-      { label: "Analytics", href: `${base}/analytics`, icon: BarChart3 },
-      { label: "Tests", href: `${base}/tests`, icon: FlaskConical },
-      { label: "Contacts", href: `${base}/contacts`, icon: Users },
-      { label: "Channels", href: `${base}/channels`, icon: Radio },
-      { label: "Integrations", href: `${base}/integrations`, icon: Blocks },
+      { label: "Conversations", href: at("conversations"), icon: MessagesSquare },
+      { label: "Analytics", href: at("analytics"), icon: BarChart3 },
+      { label: "Tests", href: at("tests"), icon: FlaskConical },
+      { label: "Contacts", href: at("contacts"), icon: Users },
+      { label: "Channels", href: at("channels"), icon: Radio },
+      { label: "Integrations", href: at("integrations"), icon: Blocks },
       { label: "Helpdesk", href: "/dashboard/helpdesk", icon: LifeBuoy },
     ] as NavItem[],
-    settings: [{ label: "Settings", href: `${base}/settings`, icon: Settings }] as NavItem[],
+    settings: [{ label: "Settings", href: at("settings"), icon: Settings }] as NavItem[],
   };
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function itemActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(href + "/");
@@ -116,6 +120,20 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     return !document.cookie.split("; ").includes("sidebar_state=false");
   });
 
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchText, setSearchText] = useState("");
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((open) => !open);
+        setSearchText("");
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
+
   const planLabel = workspace
     ? workspace.plan.charAt(0).toUpperCase() + workspace.plan.slice(1)
     : "Free";
@@ -123,11 +141,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const segments = pathname.split("/").filter(Boolean);
   const STANDALONE = ["workspace", "helpdesk", "usage", "billing", "api-keys"];
   const agentId =
-    segments[0] === "dashboard" && segments[1] && !STANDALONE.includes(segments[1])
+    segments[0] === "dashboard" &&
+    segments[1] &&
+    UUID.test(segments[1]) &&
+    !STANDALONE.includes(segments[1])
       ? segments[1]
       : "";
   const currentAgent = agents.find((a) => a.id === agentId) ?? agents[0] ?? null;
-  const nav = buildNav(currentAgent?.id ?? "new");
+  const nav = buildNav(currentAgent?.id ?? agentId);
 
   const pageSegment = segments[segments.length - 1] ?? "";
   const standalone: Record<string, string> = {
@@ -142,6 +163,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       ? "Agents"
       : standalone[segments[1]] ??
         pageSegment.charAt(0).toUpperCase() + pageSegment.slice(1).replace(/-/g, " ");
+
+  const destinations = [
+    { label: "Agents", href: "/dashboard" },
+    ...Object.values(nav).flat().filter((item) => currentAgent || item.href === "/dashboard/helpdesk"),
+    ...Object.entries(standalone).filter(([slug]) => slug !== "helpdesk").map(([slug, label]) => ({ label, href: "/dashboard/" + slug })),
+    ...agents.map((agent) => ({ label: agent.name, href: `/dashboard/${agent.id}/playground` })),
+  ].filter((item) => item.label.toLowerCase().includes(searchText.trim().toLowerCase()));
 
   async function publish() {
     if (!workspace || !agentId || publishing) return;
@@ -211,10 +239,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 </DropdownMenu>
               </SidebarMenuItem>
             </SidebarMenu>
-          </SidebarHeader>
 
-          <SidebarContent className="no-scrollbar">
-            <SidebarGroup>
+            <SidebarGroup className="p-0">
               <SidebarMenu>
                 <SidebarMenuItem>
                   <DropdownMenu>
@@ -262,11 +288,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroup>
+          </SidebarHeader>
 
+          <SidebarContent key={pathname} className="no-scrollbar">
             <SidebarGroup>
               <SidebarMenu>
                 {nav.primary.map((item) => (
-                  <NavLink key={item.href} item={item} pathname={pathname} />
+                  <NavLink key={item.label} item={item} pathname={pathname} />
                 ))}
               </SidebarMenu>
             </SidebarGroup>
@@ -275,7 +303,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               <SidebarGroupLabel>Build</SidebarGroupLabel>
               <SidebarMenu>
                 {nav.build.map((item) => (
-                  <NavLink key={item.href} item={item} pathname={pathname} />
+                  <NavLink key={item.label} item={item} pathname={pathname} />
                 ))}
               </SidebarMenu>
             </SidebarGroup>
@@ -284,7 +312,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               <SidebarGroupLabel>Operate</SidebarGroupLabel>
               <SidebarMenu>
                 {nav.operate.map((item) => (
-                  <NavLink key={item.href} item={item} pathname={pathname} />
+                  <NavLink key={item.label} item={item} pathname={pathname} />
                 ))}
               </SidebarMenu>
             </SidebarGroup>
@@ -293,7 +321,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               <SidebarGroupLabel>Admin</SidebarGroupLabel>
               <SidebarMenu>
                 {nav.settings.map((item) => (
-                  <NavLink key={item.href} item={item} pathname={pathname} />
+                  <NavLink key={item.label} item={item} pathname={pathname} />
                 ))}
               </SidebarMenu>
             </SidebarGroup>
@@ -358,6 +386,23 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <SidebarRail />
         </Sidebar>
 
+        <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
+          <DialogContent>
+            <DialogTitle>Search dashboard</DialogTitle>
+            <DialogDescription>Find a page or agent in this workspace.</DialogDescription>
+            <Input
+              autoFocus
+              aria-label="Search pages and agents"
+              placeholder="Search pages and agents…"
+              value={searchText}
+              onChange={(event) => setSearchText(event.target.value)}
+            />
+            <div className="max-h-72 overflow-auto">
+              {destinations.map((item) => <Link key={item.label + item.href} href={item.href} onClick={() => setSearchOpen(false)} className="block rounded-lg px-3 py-2 text-sm hover:bg-ink-100">{item.label}</Link>)}
+              {destinations.length === 0 && <p className="p-2 text-sm">No matches.</p>}
+            </div>
+          </DialogContent>
+        </Dialog>
         <AgentDialog open={newOpen} onOpenChange={setNewOpen} />
 
         <SidebarInset className="bg-paper">
@@ -398,6 +443,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               <Button
                 variant="outline"
                 size="sm"
+                onClick={() => { setSearchText(""); setSearchOpen(true); }}
                 className="hidden h-8 w-[220px] justify-start gap-2 border-ink-200 bg-white px-2.5 text-[11px] font-normal text-ink-400 hover:border-ink-300 md:flex"
               >
                 <Search className="h-3.5 w-3.5" />

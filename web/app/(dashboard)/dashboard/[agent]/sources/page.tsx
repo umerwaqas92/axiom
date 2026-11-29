@@ -31,8 +31,34 @@ import {
 type Kind = "text" | "qa" | "file" | "website";
 type Source = { id: string; kind: Kind; name: string; bytes: number; created_at: string };
 type Draft = { kind: Kind; name: string; content: string; answer: string };
-const labels: Record<Kind, string> = { text: "Text", qa: "Q&A", file: "Text file", website: "Website URL" };
+const labels: Record<Kind, string> = { text: "Text", qa: "Q&A", file: "Document", website: "Website URL" };
 const inputClass = "w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ink-300";
+const maxDocumentBytes = 512 * 1024;
+const maxExtractedCharacters = 65536;
+
+async function extractDocument(file: File): Promise<string> {
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  if (extension === "txt") return file.text();
+  if (extension === "docx") {
+    const mammoth = await import("mammoth");
+    const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+    return result.value;
+  }
+  if (extension === "pdf") {
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
+    const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+    if (pdf.numPages > 100) throw new Error("PDFs can contain at most 100 pages.");
+    const pages: string[] = [];
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      pages.push(content.items.map((item) => "str" in item ? item.str : "").join(" "));
+    }
+    return pages.join("\n\n");
+  }
+  throw new Error("Choose a .txt, .docx, or text-based .pdf file.");
+}
 
 export default function SourcesPage() {
   const { workspace } = useAuth();
@@ -125,7 +151,7 @@ export default function SourcesPage() {
           <Button variant="outline" size="sm" key={kind} onClick={() => add(kind)} className="rounded-xl border border-ink-200 bg-white p-4 text-left text-sm font-medium hover:border-ink-400 h-auto">Add {labels[kind]}</Button>
         ))}
       </div>
-      <p className="text-xs text-ink-500">Sources are saved here. Training, website crawling, PDF and Word parsing, Notion and ticket imports are not available yet.</p>
+      <p className="text-xs text-ink-500">Upload text, Word, or text-based PDF documents. Scanned PDFs need OCR before their text can be imported.</p>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b border-ink-200 p-4">
@@ -160,7 +186,21 @@ export default function SourcesPage() {
         <DialogContent><DialogHeader><DialogTitle>Add {draft && labels[draft.kind]}</DialogTitle><DialogDescription>Save content for this agent.</DialogDescription></DialogHeader>
           {draft && <form onSubmit={save} className="space-y-4">
             <Label className="block space-y-1 text-sm">Name<Input required maxLength={160} className={inputClass} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })}  /></Label>
-            {draft.kind === "file" && <Label className="block space-y-1 text-sm">Text file (.txt)<Input type="file" accept=".txt,text/plain" required onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; if (file.size > 65536) { setError("Text files must be 64 KB or smaller."); e.target.value = ""; return; } setDraft({ ...draft, name: draft.name || file.name, content: await file.text() }); }}  /></Label>}
+            {draft.kind === "file" && <Label className="block space-y-1 text-sm">Document (.txt, .docx, .pdf)<Input type="file" accept=".txt,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              if (file.size > maxDocumentBytes) { setError("Documents must be 512 KB or smaller."); e.target.value = ""; return; }
+              setBusy(true); setError("");
+              try {
+                const content = (await extractDocument(file)).trim();
+                if (!content) throw new Error("No readable text was found. Scanned PDFs need OCR.");
+                if (content.length > maxExtractedCharacters) throw new Error("Extracted text exceeds the 64 KB source limit.");
+                setDraft((current) => current ? { ...current, name: current.name || file.name, content } : current);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not read this document.");
+                e.target.value = "";
+              } finally { setBusy(false); }
+            }} /></Label>}
             {draft.kind !== "file" && <Label className="block space-y-1 text-sm">{draft.kind === "qa" ? "Question" : draft.kind === "website" ? "Website URL" : "Content"}
               <Textarea required maxLength={65536} rows={draft.kind === "text" ? 7 : 2} className={inputClass} value={draft.content} onChange={(e) => setDraft({ ...draft, content: e.target.value })} /></Label>}
             {draft.kind === "qa" && <Label className="block space-y-1 text-sm">Answer<Textarea required maxLength={65536} rows={4} className={inputClass} value={draft.answer} onChange={(e) => setDraft({ ...draft, answer: e.target.value })} /></Label>}

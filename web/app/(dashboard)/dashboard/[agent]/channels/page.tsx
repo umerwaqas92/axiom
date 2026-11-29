@@ -1,100 +1,89 @@
-import { Button } from "@/components/ui/button";
-import { Badge, Card, PageHeader, cn } from "@/components/dashboard/ui";
-import { Toggle } from "@/components/dashboard/toggle";
-import {
-  GlobeIcon,
-  MailIcon,
-  PhoneIcon,
-  RadioIcon,
-  SlackIcon,
-  TicketIcon,
-} from "@/components/dashboard/icons";
+"use client";
 
-const channels = [
-  { name: "Chat Bubble", desc: "Floating widget on your website.", status: "Live", icon: GlobeIcon, on: true },
-  { name: "Help Page", desc: "Hosted help experience on your domain.", status: "Setup", icon: GlobeIcon, on: false },
-  { name: "Center Stage", desc: "Full-focus chat centered over your site.", status: "Live", icon: GlobeIcon, on: true },
-  { name: "Email", desc: "support@northwind.co · replies in thread.", status: "Live", icon: MailIcon, on: true },
-  { name: "WhatsApp", desc: "Inbound messages, templates, catalog.", status: "Live", icon: PhoneIcon, on: true },
-  { name: "Voice", desc: "Inbound calls with transfer to a human.", status: "Setup", icon: PhoneIcon, on: false },
-  { name: "Messenger", desc: "Facebook Page direct messages.", status: "Setup", icon: RadioIcon, on: false },
-  { name: "Instagram", desc: "Instagram direct messages.", status: "Setup", icon: RadioIcon, on: false },
-  { name: "Slack", desc: "Internal knowledge agent for your team.", status: "Setup", icon: SlackIcon, on: false },
-  { name: "Zendesk", desc: "Draft, auto-reply, or escalate tickets.", status: "Setup", icon: TicketIcon, on: false },
-];
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
+import { Card, PageHeader } from "@/components/dashboard/ui";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 export default function ChannelsPage() {
-  return (
-    <div className="mx-auto max-w-[1100px] space-y-4">
-      <PageHeader
-        title="Channels"
-        description="Deploy the same agent everywhere your customers are."
-        actions={
-          <Badge tone="success" className="px-2.5 py-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> 4 live
-          </Badge>
-        }
+  const { workspace } = useAuth();
+  const { agent } = useParams<{ agent: string }>();
+  const path = workspace ? `/v1/workspaces/${workspace.id}/agents/${agent}/channels/chat-link` : "";
+  return <div className="mx-auto max-w-[900px] space-y-4">
+    <PageHeader title="Channels" description="Manage how customers reach this agent." />
+    {path && <ChatLink key={path} path={path} canManage={workspace?.role === "owner" || workspace?.role === "member"} />}
+  </div>;
+}
+
+function ChatLink({ path, canManage }: { path: string; canManage: boolean }) {
+  const [key, setKey] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  useEffect(() => {
+    let active = true;
+    api<{ key: string }>(path).then((result) => { if (active) setKey(result.key); })
+      .catch((error) => { if (active) setMessage(error.message); });
+    return () => { active = false; };
+  }, [path]);
+
+  async function update(enabled: boolean) {
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await api<{ key: string }>(path, { method: "PUT", body: JSON.stringify({ enabled }) });
+      setKey(result.key);
+      setMessage(enabled ? "Public chat enabled." : "Public chat disabled.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not update channel");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const href = key ? `/chat/${key}` : "";
+  const embed = href ? `<iframe src="${new URL(href, window.location.origin).href}" title="Chat with support" width="420" height="560" style="max-width:100%;border:0" loading="lazy"></iframe>` : "";
+  const bubble = href ? `<script async src="${window.location.origin}/chat-bubble.js" data-chat="${href}"></script>` : "";
+  async function copy(value: string, success: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setMessage(success);
+    } catch {
+      setMessage("Could not copy to the clipboard.");
+    }
+  }
+
+  return <Card className="space-y-4 p-5">
+    <div><h2 className="font-medium">Public chat link</h2>
+      <p className="mt-1 text-sm text-ink-500">Anyone with the link can chat with the published agent.</p></div>
+    {key && <div className="flex flex-wrap gap-2">
+      <Button variant="outline" asChild><a href={href} target="_blank" rel="noreferrer">Open chat</a></Button>
+      <Button variant="outline" onClick={() => void copy(new URL(href, window.location.origin).href, "Link copied.")}>Copy link</Button>
+    </div>}
+    {key && <section className="space-y-2">
+      <Label htmlFor="chat-embed">Website embed</Label>
+      <Textarea
+        id="chat-embed"
+        rows={3}
+        readOnly
+        value={embed}
+        className="rounded-lg bg-ink-50 font-mono text-[11px]"
       />
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {channels.map((c) => {
-          const Icon = c.icon;
-          const live = c.status === "Live";
-          return (
-            <Card key={c.name} className="flex flex-col p-4">
-              <div className="flex items-start justify-between">
-                <span
-                  className={cn(
-                    "grid h-9 w-9 place-items-center rounded-xl",
-                    live ? "bg-ink-900 text-white" : "bg-ink-100 text-ink-500"
-                  )}
-                >
-                  <Icon className="h-4 w-4" />
-                </span>
-                <Toggle defaultOn={c.on} label={`Enable ${c.name}`} />
-              </div>
-              <div className="mt-3 flex items-center gap-2">
-                <p className="text-[12px] font-medium">{c.name}</p>
-                <Badge tone={live ? "success" : "neutral"}>{c.status}</Badge>
-              </div>
-              <p className="mt-1 flex-1 text-[10.5px] leading-relaxed text-ink-500">{c.desc}</p>
-              <div className="mt-3 flex items-center justify-between border-t border-ink-200/70 pt-2.5">
-                <Button variant="ghost" size="sm" className="text-[10.5px] font-medium text-ink-600 hover:text-ink-900 h-auto">
-                  {live ? "Manage" : "Set up"} →
-                </Button>
-                <span className="text-[9px] text-ink-400">
-                  {live ? "2.4k messages" : "Not connected"}
-                </span>
-              </div>
-            </Card>
-          );
-        })}
-      </div>
-
-      <Card className="p-4">
-        <p className="text-[11.5px] font-medium">Deploy the Chat Bubble</p>
-        <p className="mt-0.5 text-[10.5px] text-ink-500">
-          Paste this before the closing body tag. It loads the widget and keeps your site
-          fast.
-        </p>
-        <pre className="mt-2 overflow-x-auto rounded-xl border border-ink-200 bg-[#FCFCFA] p-3 font-mono text-[9.5px] leading-relaxed text-ink-600">
-{`<script>
-  window.axiom = window.axiom || function () {
-    (axiom.q = axiom.q || []).push(arguments);
-  };
-  axiom("init", { agent: "agt_support_01" });
-</script>
-<script async src="https://cdn.axiom.co/widget.js"></script>`}
-        </pre>
-        <div className="mt-2 flex items-center gap-2">
-          <Button variant="default" size="sm" className="rounded-lg bg-ink-900 px-2.5 py-1.5 text-[10px] font-medium text-white h-auto">
-            Copy snippet
-          </Button>
-          <Button variant="outline" size="sm" className="rounded-lg border border-ink-200 px-2.5 py-1.5 text-[10px] text-ink-600 h-auto">
-            Send to developer
-          </Button>
-        </div>
-      </Card>
-    </div>
-  );
+      <Button variant="outline" onClick={() => void copy(embed, "Embed copied.")}>Copy embed</Button>
+      <Label htmlFor="chat-bubble">Floating chat bubble</Label>
+      <Textarea
+        id="chat-bubble"
+        rows={3}
+        readOnly
+        value={bubble}
+        className="rounded-lg bg-ink-50 font-mono text-[11px]"
+      />
+      <Button variant="outline" onClick={() => void copy(bubble, "Bubble copied.")}>Copy chat bubble</Button>
+    </section>}
+    {canManage && <Button disabled={busy || key === undefined} onClick={() => void update(!key)}>{key ? "Disable public chat" : "Enable public chat"}</Button>}
+    {message && <p role="status" className="text-sm">{message}</p>}
+  </Card>;
 }
