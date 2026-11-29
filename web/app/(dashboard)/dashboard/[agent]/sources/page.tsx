@@ -264,8 +264,12 @@ export default function SourcesPage() {
   async function showLinks(item: Source) {
     try {
       const body = await api<Preview>(`${base}/${item.id}`);
-      const links = Array.from(body.content.matchAll(/^\[(https?:\/\/[^\]]+)\]$/gm)).map(
-        (match) => match[1]
+      const links = Array.from(
+        new Set(
+          Array.from(body.content.matchAll(/^\[(https?:\/\/[^\]]+)\]$/gm)).map(
+            (match) => match[1]
+          )
+        )
       );
       setLinksPreview({ name: item.name, links });
       setError("");
@@ -621,15 +625,26 @@ export default function SourcesPage() {
                       ? `${vectorsLabel(item.chunks)}`
                       : "Not indexed"}
                   </Badge>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={syncing}
-                    onClick={() => void resync(item)}
-                    className="hidden h-7 gap-1 px-2 text-[10.5px] text-ink-600 sm:inline-flex"
-                  >
-                    <RefreshCw className={cn("h-3 w-3", syncing && "animate-spin")} /> Resync
-                  </Button>
+                  {item.kind === "website" ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void showLinks(item)}
+                      className="hidden h-7 gap-1 px-2 text-[10.5px] text-ink-600 sm:inline-flex"
+                    >
+                      <Link2 className="h-3 w-3" /> Links
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={syncing}
+                      onClick={() => void resync(item)}
+                      className="hidden h-7 gap-1 px-2 text-[10.5px] text-ink-600 sm:inline-flex"
+                    >
+                      <RefreshCw className={cn("h-3 w-3", syncing && "animate-spin")} /> Resync
+                    </Button>
+                  )}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="icon" aria-label="Source actions" className="h-7 w-7">
