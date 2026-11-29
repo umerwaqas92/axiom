@@ -192,24 +192,10 @@ func (a *API) runTest(ctx context.Context, in *testKey) (*testRunOutput, error) 
 		return nil, huma.Error500InternalServerError("Could not load active procedures", err)
 	}
 	system := instructions.Body.Instructions + "\n" + instructions.Body.Guardrails + procedureInstructions(procs)
-	rows, err := a.svc.DB.Query(ctx, `select name,left(content,3200),left(answer,1600) from axiom_sources where agent_id=$1 and kind in ('text','qa','file') order by ts_rank(to_tsvector('simple',name||' '||content||' '||answer),plainto_tsquery('simple',$2)) desc,created_at desc,id limit 4`, agentID, item.Question)
+	refs, err := a.references(ctx, agentID, item.Question)
 	if err != nil {
-		return nil, huma.Error500InternalServerError("Could not read agent sources", err)
+		return nil, err
 	}
-	var refs []map[string]string
-	for rows.Next() {
-		var name, content, answer string
-		if err = rows.Scan(&name, &content, &answer); err != nil {
-			rows.Close()
-			return nil, huma.Error500InternalServerError("Could not read source", err)
-		}
-		refs = append(refs, map[string]string{"name": name, "content": content, "answer": answer})
-	}
-	if err = rows.Err(); err != nil {
-		rows.Close()
-		return nil, huma.Error500InternalServerError("Could not finish reading sources", err)
-	}
-	rows.Close()
 	if len(refs) > 0 {
 		encoded, marshalErr := json.Marshal(refs)
 		if marshalErr != nil {

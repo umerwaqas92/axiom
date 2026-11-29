@@ -16,7 +16,7 @@ export function Hero() {
               href="#platform"
               className="group inline-flex items-center gap-2 rounded-full border border-ink-200 bg-white/60 px-3 py-1.5 text-[11.5px] text-ink-600 backdrop-blur transition hover:border-ink-300"
             >
-              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-accent-soft text-accent">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-brand-soft text-brand">
                 <Sparkle className="h-2.5 w-2.5" />
               </span>
               Now with voice, email, and WhatsApp
@@ -26,7 +26,7 @@ export function Hero() {
             <h1 className="mt-6 text-balance text-[40px] font-semibold leading-[1.03] tracking-[-0.04em] sm:text-[52px] lg:text-[56px]">
               Customer support
               <br className="hidden sm:block" /> that{" "}
-              <span className="font-display font-normal italic tracking-[-0.01em] text-accent">
+              <span className="font-display font-normal italic tracking-[-0.01em] text-brand">
                 resolves itself.
               </span>
             </h1>

@@ -7,7 +7,7 @@ const cases = [
     body: "Resolve complex questions accurately across chat, email, phone, and WhatsApp — from your approved knowledge.",
     points: ["24/7 first response", "Order and refund actions", "Human handoff with context"],
     accent: "from-[#E8EDFF] to-white",
-    iconColor: "text-accent",
+    iconColor: "text-brand",
   },
   {
     icon: Bolt,

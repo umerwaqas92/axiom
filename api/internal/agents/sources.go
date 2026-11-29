@@ -3,6 +3,7 @@ package agents
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -11,14 +12,20 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/axiom/api/internal/rag"
 )
 
 type source struct {
-	ID        uuid.UUID `json:"id"`
-	Kind      string    `json:"kind"`
-	Name      string    `json:"name"`
-	Bytes     int       `json:"bytes"`
-	CreatedAt time.Time `json:"created_at"`
+	ID         uuid.UUID  `json:"id"`
+	Kind       string     `json:"kind"`
+	Name       string     `json:"name"`
+	Bytes      int        `json:"bytes"`
+	Chunks     int        `json:"chunks"`
+	IndexError string     `json:"index_error"`
+	IndexedAt  *time.Time `json:"indexed_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 type sourceList struct {
@@ -33,10 +40,37 @@ type sourceKey struct {
 }
 
 type sourceDraft struct {
-	Kind    string `json:"kind" enum:"text,qa,file,website"`
-	Name    string `json:"name" maxLength:"160"`
-	Content string `json:"content" maxLength:"65536"`
-	Answer  string `json:"answer,omitempty" maxLength:"65536"`
+	Kind    string   `json:"kind" enum:"text,qa,file,website"`
+	Name    string   `json:"name" maxLength:"160"`
+	Content string   `json:"content" maxLength:"65536"`
+	Answer  string   `json:"answer,omitempty" maxLength:"65536"`
+	Links   []string `json:"links,omitempty" maxItems:"12" doc:"Website links selected after a crawl preview"`
+}
+
+type discoverInput struct {
+	GetInput
+	Body struct {
+		URL string `json:"url" maxLength:"2000"`
+	}
+}
+
+type discoverOutput struct {
+	Body struct {
+		Links []string `json:"links"`
+	}
+}
+
+type bulkDeleteInput struct {
+	GetInput
+	Body struct {
+		IDs []uuid.UUID `json:"ids" maxItems:"200"`
+	}
+}
+
+type bulkDeleteOutput struct {
+	Body struct {
+		Deleted int64 `json:"deleted"`
+	}
 }
 
 type sourceCreate struct {
@@ -44,15 +78,29 @@ type sourceCreate struct {
 	Body sourceDraft
 }
 
+type sourceUpdate struct {
+	GetInput
+	SourceID uuid.UUID `path:"sourceID"`
+	Body     sourceDraft
+}
+
 type sourceCreated struct {
 	Body source
 }
 
 type sourcePreview struct {
-	Body sourceDraft
+	Body struct {
+		Kind       string    `json:"kind"`
+		Name       string    `json:"name"`
+		Content    string    `json:"content"`
+		Answer     string    `json:"answer"`
+		Chunks     int       `json:"chunks"`
+		IndexError string    `json:"index_error"`
+		UpdatedAt  time.Time `json:"updated_at"`
+	}
 }
 
-const sourceColumns = "id, kind, name, octet_length(content) + octet_length(answer), created_at"
+const sourceColumns = "id, kind, name, octet_length(content) + octet_length(answer), chunks, index_error, indexed_at, created_at, updated_at"
 
 func (a *API) registerSources(api huma.API) {
 	const path = "/v1/workspaces/{workspaceID}/agents/{agentID}/sources"
@@ -62,7 +110,15 @@ func (a *API) registerSources(api huma.API) {
 		DefaultStatus: http.StatusCreated, MaxBodyBytes: 900000,
 	}, a.createSource)
 	huma.Register(api, huma.Operation{OperationID: "preview-source", Method: http.MethodGet, Path: path + "/{sourceID}"}, a.previewSource)
+	huma.Register(api, huma.Operation{
+		OperationID: "update-source", Method: http.MethodPut, Path: path + "/{sourceID}",
+		MaxBodyBytes: 900000,
+	}, a.updateSource)
 	huma.Register(api, huma.Operation{OperationID: "delete-source", Method: http.MethodDelete, Path: path + "/{sourceID}"}, a.deleteSource)
+	huma.Register(api, huma.Operation{OperationID: "discover-source-links", Method: http.MethodPost, Path: path + "/discover"}, a.discoverLinks)
+	huma.Register(api, huma.Operation{OperationID: "reindex-agent-sources", Method: http.MethodPost, Path: path + "/reindex"}, a.reindexSources)
+	huma.Register(api, huma.Operation{OperationID: "reindex-source", Method: http.MethodPost, Path: path + "/{sourceID}/reindex"}, a.reindexSource)
+	huma.Register(api, huma.Operation{OperationID: "bulk-delete-sources", Method: http.MethodPost, Path: path + "/bulk-delete", MaxBodyBytes: 65536}, a.bulkDeleteSources)
 }
 
 func (a *API) authorizedAgent(ctx context.Context, in GetInput, write bool) (uuid.UUID, error) {
@@ -102,20 +158,109 @@ func (a *API) listSources(ctx context.Context, in *GetInput) (*sourceList, error
 	return out, nil
 }
 
-func (a *API) createSource(ctx context.Context, in *sourceCreate) (*sourceCreated, error) {
-	agentID, err := a.authorizedAgent(ctx, in.GetInput, true)
-	if err != nil {
-		return nil, err
+// prepare turns a draft into pages to index. Website sources are crawled so the
+// stored text and the vectors cover the whole site, not just the URL.
+func prepareSource(ctx context.Context, draft sourceDraft) ([]rag.Page, string, error) {
+	switch draft.Kind {
+	case "website":
+		links := draft.Links
+		if len(links) == 0 {
+			links = storedWebsiteLinks(draft.Content)
+		}
+		root := websiteRoot(draft.Content)
+		var pages []rag.Page
+		var err error
+		if len(links) > 0 {
+			if len(links) > 12 {
+				links = links[:12]
+			}
+			seen := map[string]bool{}
+			for _, link := range links {
+				if seen[link] {
+					continue
+				}
+				seen[link] = true
+				got, crawlErr := rag.Crawl(ctx, link, 1)
+				if crawlErr != nil {
+					continue
+				}
+				pages = append(pages, got...)
+			}
+			if len(pages) == 0 {
+				return nil, "", huma.Error422UnprocessableEntity("Could not read the selected links")
+			}
+		} else {
+			pages, err = rag.Crawl(ctx, root, 6)
+			if err != nil {
+				return nil, "", huma.Error422UnprocessableEntity("Could not read that website: " + err.Error())
+			}
+		}
+		var builder strings.Builder
+		fmt.Fprintf(&builder, "[%s]\n", root)
+		if len(links) > 0 {
+			fmt.Fprintf(&builder, "[links] %s\n", strings.Join(links, " "))
+		}
+		for _, page := range pages {
+			fmt.Fprintf(&builder, "[%s]\n%s\n\n", page.URL, page.Text)
+		}
+		stored := strings.TrimSpace(builder.String())
+		if len(stored) > 200000 {
+			stored = stored[:200000]
+		}
+		return pages, stored, nil
+	case "qa":
+		return []rag.Page{{Text: draft.Content + "\n\n" + draft.Answer}}, draft.Content, nil
+	default:
+		return []rag.Page{{Text: draft.Content}}, draft.Content, nil
 	}
-	draft := in.Body
+}
+
+// websiteRoot reads the site URL from the first stored line, with or without
+// the "[url]" wrapper used in the crawled text.
+func websiteRoot(content string) string {
+	first := strings.TrimSpace(strings.Split(content, "\n")[0])
+	return strings.TrimSuffix(strings.TrimPrefix(first, "["), "]")
+}
+
+// storedWebsiteLinks reads the selected crawl links kept in the source header.
+func storedWebsiteLinks(content string) []string {
+	lines := strings.Split(content, "\n")
+	for index, line := range lines {
+		if index == 0 || index > 3 {
+			continue
+		}
+		if strings.HasPrefix(line, "[links] ") {
+			return strings.Fields(strings.TrimPrefix(line, "[links] "))
+		}
+	}
+	return nil
+}
+
+func (a *API) indexSource(ctx context.Context, agentID, sourceID uuid.UUID, name string, pages []rag.Page) {
+	chunks, err := rag.Index(ctx, agentID, sourceID, name, pages)
+	if err != nil {
+		_, _ = a.svc.DB.Exec(ctx, "update axiom_sources set chunks=0, indexed_at=now(), index_error=$2 where id=$1", sourceID, err.Error())
+		return
+	}
+	_, _ = a.svc.DB.Exec(ctx, "update axiom_sources set chunks=$2, indexed_at=now(), index_error='' where id=$1", sourceID, chunks)
+}
+
+func (a *API) getSource(ctx context.Context, agentID, sourceID uuid.UUID) (source, error) {
+	item := source{}
+	err := a.svc.DB.QueryRow(ctx, "select "+sourceColumns+" from axiom_sources where agent_id=$1 and id=$2", agentID, sourceID).
+		Scan(&item.ID, &item.Kind, &item.Name, &item.Bytes, &item.Chunks, &item.IndexError, &item.IndexedAt, &item.CreatedAt, &item.UpdatedAt)
+	return item, err
+}
+
+func validateSource(draft *sourceDraft) error {
 	draft.Name = strings.TrimSpace(draft.Name)
 	draft.Content = strings.TrimSpace(draft.Content)
 	draft.Answer = strings.TrimSpace(draft.Answer)
 	if draft.Name == "" || draft.Content == "" || (draft.Kind == "qa" && draft.Answer == "") {
-		return nil, huma.Error422UnprocessableEntity("Complete all source fields")
+		return huma.Error422UnprocessableEntity("Complete all source fields")
 	}
 	if strings.ContainsRune(draft.Name+draft.Content+draft.Answer, 0) {
-		return nil, huma.Error422UnprocessableEntity("Source fields must contain plain text")
+		return huma.Error422UnprocessableEntity("Source fields must contain plain text")
 	}
 	if draft.Kind != "qa" {
 		draft.Answer = ""
@@ -123,15 +268,64 @@ func (a *API) createSource(ctx context.Context, in *sourceCreate) (*sourceCreate
 	if draft.Kind == "website" {
 		link, err := url.Parse(draft.Content)
 		if err != nil || (link.Scheme != "http" && link.Scheme != "https") || link.Hostname() == "" || link.User != nil {
-			return nil, huma.Error422UnprocessableEntity("Enter an HTTP or HTTPS URL")
+			return huma.Error422UnprocessableEntity("Enter an HTTP or HTTPS URL")
 		}
 	}
-	item := source{}
-	err = a.svc.DB.QueryRow(ctx, "insert into axiom_sources (agent_id, kind, name, content, answer) values ($1, $2, $3, $4, $5) returning "+sourceColumns,
-		agentID, draft.Kind, draft.Name, draft.Content, draft.Answer).
-		Scan(&item.ID, &item.Kind, &item.Name, &item.Bytes, &item.CreatedAt)
+	return nil
+}
+
+func (a *API) createSource(ctx context.Context, in *sourceCreate) (*sourceCreated, error) {
+	agentID, err := a.authorizedAgent(ctx, in.GetInput, true)
+	if err != nil {
+		return nil, err
+	}
+	draft := in.Body
+	if err := validateSource(&draft); err != nil {
+		return nil, err
+	}
+	pages, stored, err := prepareSource(ctx, draft)
+	if err != nil {
+		return nil, err
+	}
+	var sourceID uuid.UUID
+	err = a.svc.DB.QueryRow(ctx, "insert into axiom_sources (agent_id, kind, name, content, answer) values ($1, $2, $3, $4, $5) returning id",
+		agentID, draft.Kind, draft.Name, stored, draft.Answer).Scan(&sourceID)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Could not save source", err)
+	}
+	a.indexSource(ctx, agentID, sourceID, draft.Name, pages)
+	item, err := a.getSource(ctx, agentID, sourceID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not load source", err)
+	}
+	return &sourceCreated{Body: item}, nil
+}
+
+func (a *API) updateSource(ctx context.Context, in *sourceUpdate) (*sourceCreated, error) {
+	agentID, err := a.authorizedAgent(ctx, in.GetInput, true)
+	if err != nil {
+		return nil, err
+	}
+	draft := in.Body
+	if err := validateSource(&draft); err != nil {
+		return nil, err
+	}
+	pages, stored, err := prepareSource(ctx, draft)
+	if err != nil {
+		return nil, err
+	}
+	tag, err := a.svc.DB.Exec(ctx, "update axiom_sources set kind=$3, name=$4, content=$5, answer=$6, updated_at=now() where agent_id=$1 and id=$2",
+		agentID, in.SourceID, draft.Kind, draft.Name, stored, draft.Answer)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not update source", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, huma.Error404NotFound("Source not found")
+	}
+	a.indexSource(ctx, agentID, in.SourceID, draft.Name, pages)
+	item, err := a.getSource(ctx, agentID, in.SourceID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not load source", err)
 	}
 	return &sourceCreated{Body: item}, nil
 }
@@ -142,8 +336,8 @@ func (a *API) previewSource(ctx context.Context, in *sourceKey) (*sourcePreview,
 		return nil, err
 	}
 	out := &sourcePreview{}
-	err = a.svc.DB.QueryRow(ctx, "select kind, name, content, answer from axiom_sources where agent_id = $1 and id = $2", agentID, in.SourceID).
-		Scan(&out.Body.Kind, &out.Body.Name, &out.Body.Content, &out.Body.Answer)
+	err = a.svc.DB.QueryRow(ctx, "select kind, name, content, answer, chunks, index_error, updated_at from axiom_sources where agent_id = $1 and id = $2", agentID, in.SourceID).
+		Scan(&out.Body.Kind, &out.Body.Name, &out.Body.Content, &out.Body.Answer, &out.Body.Chunks, &out.Body.IndexError, &out.Body.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error404NotFound("Source not found")
 	}
@@ -158,9 +352,142 @@ func (a *API) deleteSource(ctx context.Context, in *sourceKey) (*struct{}, error
 	if err != nil {
 		return nil, err
 	}
+	_ = rag.Delete(ctx, in.SourceID)
 	_, err = a.svc.DB.Exec(ctx, "delete from axiom_sources where agent_id = $1 and id = $2", agentID, in.SourceID)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Could not remove source", err)
 	}
 	return nil, nil
+}
+
+func (a *API) discoverLinks(ctx context.Context, in *discoverInput) (*discoverOutput, error) {
+	if _, err := a.authorizedAgent(ctx, in.GetInput, false); err != nil {
+		return nil, err
+	}
+	link := strings.TrimSpace(in.Body.URL)
+	parsed, err := url.Parse(link)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" {
+		return nil, huma.Error422UnprocessableEntity("Enter an HTTP or HTTPS URL")
+	}
+	links, err := rag.Discover(ctx, link, 12)
+	if err != nil {
+		return nil, huma.Error422UnprocessableEntity("Could not read that website: " + err.Error())
+	}
+	out := &discoverOutput{}
+	out.Body.Links = links
+	return out, nil
+}
+
+func (a *API) reindex(ctx context.Context, agentID, sourceID uuid.UUID) (source, error) {
+	var kind, name, content, answer string
+	err := a.svc.DB.QueryRow(ctx, "select kind, name, content, answer from axiom_sources where agent_id=$1 and id=$2", agentID, sourceID).
+		Scan(&kind, &name, &content, &answer)
+	if err != nil {
+		return source{}, err
+	}
+	pages, stored, err := prepareSource(ctx, sourceDraft{Kind: kind, Name: name, Content: content, Answer: answer})
+	if err != nil {
+		_, _ = a.svc.DB.Exec(ctx, "update axiom_sources set chunks=0, indexed_at=now(), index_error=$3 where agent_id=$1 and id=$2", agentID, sourceID, "Could not read the source")
+		return a.getSource(ctx, agentID, sourceID)
+	}
+	if _, err := a.svc.DB.Exec(ctx, "update axiom_sources set content=$3, updated_at=now() where agent_id=$1 and id=$2", agentID, sourceID, stored); err != nil {
+		return source{}, err
+	}
+	a.indexSource(ctx, agentID, sourceID, name, pages)
+	return a.getSource(ctx, agentID, sourceID)
+}
+
+func (a *API) reindexSource(ctx context.Context, in *sourceKey) (*sourceCreated, error) {
+	agentID, err := a.authorizedAgent(ctx, in.GetInput, true)
+	if err != nil {
+		return nil, err
+	}
+	item, err := a.reindex(ctx, agentID, in.SourceID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, huma.Error404NotFound("Source not found")
+	}
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not resync source", err)
+	}
+	return &sourceCreated{Body: item}, nil
+}
+
+type reindexOutput struct {
+	Body struct {
+		Reindexed int `json:"reindexed"`
+	}
+}
+
+func (a *API) reindexSources(ctx context.Context, in *GetInput) (*reindexOutput, error) {
+	agentID, err := a.authorizedAgent(ctx, *in, true)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := a.svc.DB.Query(ctx, "select id from axiom_sources where agent_id=$1 order by created_at", agentID)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not load sources", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not load sources", err)
+	}
+	out := &reindexOutput{}
+	for _, id := range ids {
+		if _, err := a.reindex(ctx, agentID, id); err == nil {
+			out.Body.Reindexed++
+		}
+	}
+	return out, nil
+}
+
+func (a *API) bulkDeleteSources(ctx context.Context, in *bulkDeleteInput) (*bulkDeleteOutput, error) {
+	agentID, err := a.authorizedAgent(ctx, in.GetInput, true)
+	if err != nil {
+		return nil, err
+	}
+	out := &bulkDeleteOutput{}
+	for _, id := range in.Body.IDs {
+		_ = rag.Delete(ctx, id)
+		tag, err := a.svc.DB.Exec(ctx, "delete from axiom_sources where agent_id=$1 and id=$2", agentID, id)
+		if err != nil {
+			return nil, huma.Error500InternalServerError("Could not remove sources", err)
+		}
+		out.Body.Deleted += tag.RowsAffected()
+	}
+	return out, nil
+}
+
+// references returns the closest chunks for a question, falling back to the
+// keyword index when vectors are unavailable.
+func (a *API) references(ctx context.Context, agentID uuid.UUID, question string) ([]map[string]string, error) {
+	if hits, err := rag.Search(ctx, agentID, question, 4); err == nil && len(hits) > 0 {
+		refs := make([]map[string]string, 0, len(hits))
+		for _, hit := range hits {
+			ref := map[string]string{"name": hit.SourceName, "content": hit.Text}
+			if hit.URL != "" {
+				ref["url"] = hit.URL
+			}
+			refs = append(refs, ref)
+		}
+		return refs, nil
+	}
+	rows, err := a.svc.DB.Query(ctx, `select name, left(content, 3200), left(answer, 1600)
+      from axiom_sources
+      where agent_id=$1 and kind in ('text','qa','file','website')
+      order by ts_rank(to_tsvector('simple', name || ' ' || content || ' ' || answer),
+                       plainto_tsquery('simple', $2)) desc, created_at desc, id
+      limit 4`, agentID, question)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not read agent sources", err)
+	}
+	defer rows.Close()
+	var references []map[string]string
+	for rows.Next() {
+		var name, content, answer string
+		if err := rows.Scan(&name, &content, &answer); err != nil {
+			return nil, huma.Error500InternalServerError("Could not read source", err)
+		}
+		references = append(references, map[string]string{"name": name, "content": content, "answer": answer})
+	}
+	return references, rows.Err()
 }

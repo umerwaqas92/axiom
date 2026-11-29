@@ -73,8 +73,9 @@ func (a *API) updateChatLink(ctx context.Context, in *chatLinkInput) (*chatLinkO
 type publicChatInput struct {
 	Key  string `path:"key" format:"uuid"`
 	Body struct {
-		Messages       []chatTurn `json:"messages" minItems:"1" maxItems:"12"`
-		ConversationID *uuid.UUID `json:"conversation_id,omitempty"`
+		Messages       []chatTurn   `json:"messages" minItems:"1" maxItems:"12"`
+		ConversationID *uuid.UUID   `json:"conversation_id,omitempty"`
+		Visitor        *chatVisitor `json:"visitor,omitempty"`
 	}
 }
 
@@ -98,12 +99,20 @@ func (a *API) publicChat(ctx context.Context, in *publicChatInput) (*chatOutput,
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Could not load active procedures", err)
 	}
-	turns := append([]chatTurn{{Role: "system", Content: version.Instructions + "\n" + version.Guardrails + procedureInstructions(procs)}}, messages...)
+	refs, err := a.references(ctx, agentID, messages[len(messages)-1].Content)
+	if err != nil {
+		return nil, huma.Error500InternalServerError("Could not read agent sources", err)
+	}
+	turns, err := buildTurns(version.Instructions, version.Guardrails, procs, refs, messages)
+	if err != nil {
+		return nil, err
+	}
 	out, err := completeChat(ctx, turns, version.Temperature)
 	if err != nil {
 		return nil, err
 	}
-	id, err := a.saveConversationTurn(ctx, agentID, in.Body.ConversationID, "web", messages[len(messages)-1].Content, out.Body.Reply)
+	sources := citations(refs)
+	id, messageID, err := a.saveConversationTurn(ctx, agentID, in.Body.ConversationID, "web", messages[len(messages)-1].Content, out.Body.Reply, sources, in.Body.Visitor)
 	if errors.Is(err, errConversationMissing) {
 		return nil, huma.Error404NotFound("Conversation not found")
 	}
@@ -111,5 +120,7 @@ func (a *API) publicChat(ctx context.Context, in *publicChatInput) (*chatOutput,
 		return nil, huma.Error500InternalServerError("Could not save the conversation", err)
 	}
 	out.Body.ConversationID = id
+	out.Body.MessageID = messageID
+	out.Body.Sources = sources
 	return out, nil
 }

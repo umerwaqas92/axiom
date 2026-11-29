@@ -85,9 +85,9 @@ export function Features() {
                     </div>
                   ))}
                 </div>
-                <div className="mt-2 flex items-center gap-1.5 rounded-lg bg-accent-soft/70 px-2.5 py-2">
-                  <Check className="h-3 w-3 text-accent" />
-                  <span className="text-[9px] font-medium text-accent-dark">
+                <div className="mt-2 flex items-center gap-1.5 rounded-lg bg-brand-soft/70 px-2.5 py-2">
+                  <Check className="h-3 w-3 text-brand" />
+                  <span className="text-[9px] font-medium text-brand-dark">
                     Cited 3 sources in the last answer
                   </span>
                 </div>
@@ -106,7 +106,7 @@ export function Features() {
               {[
                 ["Shopify", "Order #10482", "bg-emerald-500"],
                 ["Stripe", "Refund issued", "bg-violet-500"],
-                ["Cal.com", "Meeting booked", "bg-accent"],
+                ["Cal.com", "Meeting booked", "bg-brand"],
               ].map(([tool, result, dot]) => (
                 <div
                   key={tool}

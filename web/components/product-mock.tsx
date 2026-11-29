@@ -28,7 +28,7 @@ function SidebarItem({
 export function ProductMock() {
   return (
     <div className="relative">
-      <div className="absolute -inset-6 -z-10 rounded-[2.5rem] bg-gradient-to-br from-accent-soft via-white to-[#EFE9FF] blur-2xl" />
+      <div className="absolute -inset-6 -z-10 rounded-[2.5rem] bg-gradient-to-br from-brand-soft via-white to-[#EFE9FF] blur-2xl" />
 
       <div className="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-lift">
         {/* Browser chrome */}
@@ -125,7 +125,7 @@ export function ProductMock() {
                   <p className="text-[8px] uppercase tracking-[0.12em] text-ink-400">Model</p>
                   <div className="mt-1 flex items-center justify-between">
                     <span className="flex items-center gap-1 text-[10px] font-medium">
-                      <Sparkle className="h-3 w-3 text-accent" /> Auto
+                      <Sparkle className="h-3 w-3 text-brand" /> Auto
                     </span>
                     <span className="text-[8px] text-ink-400">frontier</span>
                   </div>

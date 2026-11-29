@@ -27,6 +27,9 @@
   --ring: 226 100% 59%;
   --radius: 0.75rem;
 
+  --accent: 60 8% 92%;
+  --accent-foreground: 240 12% 16%;
+
   /* shadcn sidebar */
   --sidebar-background: 60 20% 98%;
   --sidebar-foreground: 240 12% 5%;
@@ -78,7 +81,7 @@ select:-webkit-autofill {
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-paper;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper;
   }
 
   .btn-primary {

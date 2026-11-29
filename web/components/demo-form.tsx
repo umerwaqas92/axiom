@@ -47,7 +47,7 @@ export function DemoForm() {
             ))}
           </ol>
         </div>
-        <p className="mt-3 rounded-lg bg-accent-soft/60 px-3 py-2 text-[11px] text-accent-dark">
+        <p className="mt-3 rounded-lg bg-brand-soft/60 px-3 py-2 text-[11px] text-brand-dark">
           UI preview — no request was actually sent.
         </p>
         <Link href="/" className="btn-primary mt-5 w-full">
@@ -82,7 +82,7 @@ export function DemoForm() {
                 id="demo-name"
                 required
                 placeholder="Maya Chen"
-                className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[13px] placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-accent/15"
+                className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[13px] placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-brand/15"
               />
             </div>
           </div>
@@ -96,7 +96,7 @@ export function DemoForm() {
                 id="demo-company"
                 required
                 placeholder="Northwind"
-                className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[13px] placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-accent/15"
+                className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[13px] placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-brand/15"
               />
             </div>
           </div>
@@ -113,7 +113,7 @@ export function DemoForm() {
               type="email"
               required
               placeholder="you@company.com"
-              className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[13px] placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-accent/15"
+              className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[13px] placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-brand/15"
             />
           </div>
         </div>
@@ -126,7 +126,7 @@ export function DemoForm() {
             id="demo-size"
             required
             defaultValue=""
-            className="mt-1.5 h-11 w-full rounded-xl border border-ink-200 bg-white px-3 text-[13px] text-ink-800 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-accent/15"
+            className="mt-1.5 h-11 w-full rounded-xl border border-ink-200 bg-white px-3 text-[13px] text-ink-800 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-brand/15"
           >
             <option value="" disabled>
               Select a range
@@ -147,7 +147,7 @@ export function DemoForm() {
             id="demo-goal"
             rows={3}
             placeholder="e.g. deflect order-status questions and reduce first-response time"
-            className="mt-1.5 w-full resize-none rounded-xl border border-ink-200 bg-white px-3.5 py-2.5 text-[13px] placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-accent/15"
+            className="mt-1.5 w-full resize-none rounded-xl border border-ink-200 bg-white px-3.5 py-2.5 text-[13px] placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-brand/15"
           />
         </div>
 

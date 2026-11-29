@@ -20,7 +20,7 @@ export const agents: Agent[] = [
     resolution: "87.4%",
     conversations: "1,247",
     channels: ["Web", "Email", "WhatsApp", "Voice"],
-    color: "bg-accent",
+    color: "bg-brand",
   },
   {
     id: "sales",

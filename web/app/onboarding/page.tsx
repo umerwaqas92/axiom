@@ -241,7 +241,7 @@ export default function OnboardingPage() {
                     id="agent-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="mt-1.5 h-10 w-full rounded-xl border border-ink-200 bg-white px-3 text-[11.5px] focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-accent/15"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-ink-200 bg-white px-3 text-[11.5px] focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-brand/15"
                    />
                 </div>
 
@@ -294,7 +294,7 @@ export default function OnboardingPage() {
                       onChange={(e) => setUrl(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && addSource()}
                       placeholder="https://yourcompany.com/help"
-                      className="h-10 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[11px] placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-accent/15"
+                      className="h-10 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[11px] placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-brand/15"
                      />
                   </div>
                   <Button variant="default" size="sm"
@@ -375,12 +375,12 @@ export default function OnboardingPage() {
                     rows={11}
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
-                    className="mt-1.5 w-full resize-none rounded-xl border border-ink-200 bg-[#FCFCFA] p-3 font-mono text-[10px] leading-relaxed text-ink-700 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-accent/10" />
+                    className="mt-1.5 w-full resize-none rounded-xl border border-ink-200 bg-[#FCFCFA] p-3 font-mono text-[10px] leading-relaxed text-ink-700 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-brand/10" />
                 </div>
 
                 <div className="mt-3 rounded-xl border border-ink-200/80 bg-white p-3">
                   <p className="flex items-center gap-1.5 text-[10px] font-medium text-ink-700">
-                    <SparkIcon className="h-3 w-3 text-accent" /> Guardrails applied
+                    <SparkIcon className="h-3 w-3 text-brand" /> Guardrails applied
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {["No prompt disclosure", "Refund window only", "Escalate if unsure"].map((g) => (
@@ -613,7 +613,7 @@ export default function OnboardingPage() {
 
             <div className="rounded-2xl border border-ink-200/80 bg-white p-4">
               <p className="flex items-center gap-1.5 text-[10px] font-medium">
-                <Sparkle className="h-3 w-3 text-accent" /> Why this order
+                <Sparkle className="h-3 w-3 text-brand" /> Why this order
               </p>
               <p className="mt-1 text-[9.5px] leading-relaxed text-ink-500">
                 Knowledge first, then behavior, then a test. Publishing is the last step,

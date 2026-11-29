@@ -72,7 +72,7 @@ export default function HelpdeskPage() {
                 key={t.id}
                 className={cn(
                   "cursor-pointer border-b border-ink-200/60 px-3 py-2.5 transition hover:bg-ink-50/60",
-                  i === 0 && "bg-accent-soft/30"
+                  i === 0 && "bg-brand-soft/30"
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -112,8 +112,8 @@ export default function HelpdeskPage() {
           </div>
 
           <div className="flex-1 space-y-3 overflow-y-auto bg-[#FCFCFA] p-4">
-            <div className="rounded-xl border border-accent/20 bg-accent-soft/40 p-3">
-              <p className="flex items-center gap-1.5 text-[9.5px] font-medium text-accent-dark">
+            <div className="rounded-xl border border-brand/20 bg-brand-soft/40 p-3">
+              <p className="flex items-center gap-1.5 text-[9.5px] font-medium text-brand-dark">
                 <Sparkle className="h-3 w-3" /> AI summary
               </p>
               <p className="mt-1 text-[10px] leading-relaxed text-ink-600">

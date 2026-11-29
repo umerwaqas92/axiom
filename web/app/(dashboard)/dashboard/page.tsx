@@ -120,7 +120,7 @@ export default function AgentsPage() {
             <p className="text-[10px] uppercase tracking-[0.12em] text-ink-400">Workspace</p>
             <Link
               href="/dashboard/usage"
-              className="mt-1 block text-[11px] font-medium text-accent-dark hover:underline"
+              className="mt-1 block text-[11px] font-medium text-brand-dark hover:underline"
             >
               View usage details
             </Link>

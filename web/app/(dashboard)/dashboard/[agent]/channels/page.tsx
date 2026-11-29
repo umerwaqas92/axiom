@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
@@ -14,7 +15,15 @@ export default function ChannelsPage() {
   const { agent } = useParams<{ agent: string }>();
   const path = workspace ? `/v1/workspaces/${workspace.id}/agents/${agent}/channels/chat-link` : "";
   return <div className="mx-auto max-w-[900px] space-y-4">
-    <PageHeader title="Channels" description="Manage how customers reach this agent." />
+    <PageHeader
+      title="Channels"
+      description="Manage how customers reach this agent."
+      actions={
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/dashboard/${agent}/playground/chat-widget`}>Customize chat widget</Link>
+        </Button>
+      }
+    />
     {path && <ChatLink key={path} path={path} canManage={workspace?.role === "owner" || workspace?.role === "member"} />}
   </div>;
 }

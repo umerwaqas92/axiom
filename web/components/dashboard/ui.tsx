@@ -28,7 +28,7 @@ const tones = {
   success: "border-emerald-200 bg-emerald-50 text-emerald-700",
   warning: "border-amber-200 bg-amber-50 text-amber-700",
   danger: "border-red-200 bg-red-50 text-red-700",
-  accent: "border-accent/20 bg-accent-soft text-accent-dark",
+  accent: "border-brand/20 bg-brand-soft text-brand-dark",
   dark: "border-ink-800 bg-ink-900 text-white",
   violet: "border-violet-200 bg-violet-50 text-violet-700",
 };

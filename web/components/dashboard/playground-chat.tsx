@@ -1,17 +1,42 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, RotateCcw, Send, Sparkles } from "lucide-react";
+import {
+  BookOpen,
+  Bot,
+  Check,
+  Copy,
+  RotateCcw,
+  Send,
+  Sparkles,
+  ThumbsDown,
+  ThumbsUp,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { type ChatSource, streamChat } from "@/lib/chat";
 import { cn } from "@/lib/utils";
 
-type Message = { role: "assistant" | "user"; content: string };
+type Message = {
+  role: "assistant" | "user";
+  content: string;
+  sources?: ChatSource[];
+  messageID?: string;
+  feedback?: "up" | "down";
+};
 
-const suggestions = [
+const defaultSuggestions = [
   "Where is my order?",
   "What is your return policy?",
   "I need a refund for a damaged item.",
@@ -19,32 +44,51 @@ const suggestions = [
 
 export function PlaygroundChat({ agent }: { agent: string }) {
   const { workspace } = useAuth();
+  const base = workspace ? `/v1/workspaces/${workspace.id}/agents/${agent}` : "";
   return (
     <AgentChat
-      endpoint={
-        workspace
-          ? `/v1/workspaces/${workspace.id}/agents/${agent}/playground/messages`
-          : ""
-      }
       title="Test your agent"
+      streamPath={base ? `${base}/playground/stream` : ""}
+      feedbackPath={(conversationID, messageID) =>
+        `${base}/conversations/${conversationID}/messages/${messageID}/feedback`
+      }
+      suggestions={defaultSuggestions}
     />
   );
 }
 
-export function AgentChat({
-  endpoint,
-  title,
-  publicLink = false,
-}: {
-  endpoint: string;
+type AgentChatProps = {
   title: string;
+  streamPath: string;
+  feedbackPath?: (conversationID: string, messageID: string) => string;
+  welcome?: string;
+  suggestions?: string[];
+  accent?: string;
+  leadCapture?: boolean;
   publicLink?: boolean;
-}) {
+};
+
+export function AgentChat({
+  title,
+  streamPath,
+  feedbackPath,
+  welcome,
+  suggestions = defaultSuggestions,
+  accent = "#0B0B0E",
+  leadCapture = false,
+  publicLink = false,
+}: AgentChatProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [conversationID, setConversationID] = useState<string>();
+  const [visitor, setVisitor] = useState<{ name: string; email: string }>();
+  const [leadName, setLeadName] = useState("");
+  const [leadEmail, setLeadEmail] = useState("");
+  const [copied, setCopied] = useState<number>();
+  const [sourcesOpen, setSourcesOpen] = useState<ChatSource[]>();
   const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -52,28 +96,96 @@ export function AgentChat({
     if (node) node.scrollTop = node.scrollHeight;
   }, [messages, busy, error]);
 
-  async function submit(text: string) {
-    const content = text.trim();
-    if (!endpoint || busy || !content) return;
-    const turns: Message[] = [...messages, { role: "user", content }];
-    setMessages(turns);
-    setDraft("");
+  const needsLead = publicLink && leadCapture && !visitor;
+
+  async function request(turns: Message[], replaceFrom?: number) {
+    if (!streamPath || busy) return;
     setBusy(true);
     setError("");
+    setNotice("");
+    const history: Message[] =
+      replaceFrom === undefined ? turns : [...turns.slice(0, replaceFrom)];
+    setMessages([...history, { role: "assistant", content: "" }]);
     try {
-      const result = await api<{ reply: string; conversation_id: string }>(endpoint, {
-        method: "POST",
-        body: JSON.stringify({
-          messages: turns.slice(publicLink ? -5 : -23),
+      const result = await streamChat(
+        streamPath,
+        {
+          messages: history
+            .filter((message) => message.content.trim())
+            .slice(publicLink ? -5 : -23)
+            .map(({ role, content }) => ({ role, content })),
           conversation_id: conversationID,
-        }),
+          visitor,
+        },
+        (text) =>
+          setMessages((current) => {
+            const copy = [...current];
+            const last = copy[copy.length - 1];
+            copy[copy.length - 1] = { ...last, content: last.content + text };
+            return copy;
+          })
+      );
+      setConversationID(result.conversationID);
+      setMessages((current) => {
+        const copy = [...current];
+        const last = copy[copy.length - 1];
+        copy[copy.length - 1] = {
+          ...last,
+          messageID: result.messageID,
+          sources: result.sources,
+        };
+        return copy;
       });
-      setMessages([...turns, { role: "assistant", content: result.reply }]);
-      setConversationID(result.conversation_id);
     } catch (err) {
+      setMessages(history);
       setError(err instanceof Error ? err.message : "Could not send message");
     } finally {
       setBusy(false);
+    }
+  }
+
+  function submit(text: string) {
+    const content = text.trim();
+    if (!content || busy || needsLead) return;
+    setDraft("");
+    void request([...messages, { role: "user", content }]);
+  }
+
+  function regenerate() {
+    if (busy || messages.length < 2) return;
+    const lastUser = messages.map((message) => message.role).lastIndexOf("user");
+    if (lastUser < 0) return;
+    void request(messages.slice(0, lastUser + 1), lastUser + 1);
+  }
+
+  async function feedback(message: Message, value: "up" | "down") {
+    if (!feedbackPath || !conversationID || !message.messageID) return;
+    const next = message.feedback === value ? "none" : value;
+    try {
+      await api(feedbackPath(conversationID, message.messageID), {
+        method: "POST",
+        body: JSON.stringify({ feedback: next }),
+      });
+      setMessages((current) =>
+        current.map((item) =>
+          item.messageID === message.messageID
+            ? { ...item, feedback: next === "none" ? undefined : next }
+            : item
+        )
+      );
+      setNotice(next === "none" ? "" : "Thanks for the feedback.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save feedback");
+    }
+  }
+
+  async function copy(message: Message, index: number) {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopied(index);
+      window.setTimeout(() => setCopied(undefined), 1500);
+    } catch {
+      setError("Could not copy to the clipboard.");
     }
   }
 
@@ -81,20 +193,26 @@ export function AgentChat({
     setMessages([]);
     setConversationID(undefined);
     setError("");
+    setNotice("");
     setDraft("");
   }
 
+  const empty = messages.length === 0;
+
   return (
-    <section className="flex h-[min(78vh,720px)] min-h-[420px] flex-col overflow-hidden rounded-2xl border border-ink-200/80 bg-white shadow-soft">
+    <section className="flex h-[min(78vh,720px)] min-h-[440px] flex-col overflow-hidden rounded-2xl border border-ink-200/80 bg-white shadow-soft">
       <header className="flex items-center justify-between gap-2 border-b border-ink-200/70 px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <span className="grid h-6 w-6 place-items-center rounded-lg bg-ink-900 text-white">
+          <span
+            className="grid h-6 w-6 place-items-center rounded-lg text-white"
+            style={{ backgroundColor: accent }}
+          >
             <Sparkles className="h-3 w-3" />
           </span>
           <div>
             <h2 className="text-[12px] font-medium leading-tight">{title}</h2>
             <p className="text-[9.5px] text-ink-400">
-              {publicLink ? "Public chat" : "Draft configuration · not live"}
+              {publicLink ? "Live agent" : "Draft configuration · not live"}
             </p>
           </div>
         </div>
@@ -115,64 +233,178 @@ export function AgentChat({
         aria-live="polite"
         className="flex-1 space-y-3 overflow-y-auto bg-[#FCFCFA] p-4"
       >
-        {messages.length === 0 && !busy && !error && (
+        {empty && !busy && !error && (
           <div className="grid h-full place-content-center gap-3 text-center">
-            <span className="mx-auto grid h-9 w-9 place-items-center rounded-xl border border-ink-200 bg-white text-ink-500">
+            <span className="mx-auto grid h-10 w-10 place-items-center rounded-xl border border-ink-200 bg-white text-ink-500">
               <Bot className="h-4 w-4" />
             </span>
-            <div>
-              <p className="text-[12px] font-medium text-ink-700">Send a test message</p>
-              <p className="mt-0.5 text-[10.5px] text-ink-400">
-                Reply uses the saved draft instructions and sources.
-              </p>
+            <div className="mx-auto max-w-[360px] rounded-2xl rounded-bl-sm border border-ink-200/80 bg-white px-3 py-2 text-[11.5px] leading-relaxed text-ink-700">
+              {welcome || "Hi! What can I help you with?"}
             </div>
-            <div className="mx-auto flex max-w-[340px] flex-wrap justify-center gap-1.5">
-              {suggestions.map((prompt) => (
+            {!needsLead && (
+              <div className="mx-auto flex max-w-[360px] flex-wrap justify-center gap-1.5">
+                {suggestions.slice(0, 6).map((prompt) => (
+                  <Button
+                    key={prompt}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => submit(prompt)}
+                    className="h-auto rounded-full px-2.5 py-1 text-[10px] font-normal text-ink-600"
+                  >
+                    {prompt}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {needsLead && (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  setVisitor({ name: leadName.trim(), email: leadEmail.trim() });
+                }}
+                className="mx-auto w-full max-w-[300px] space-y-2 rounded-xl border border-ink-200 bg-white p-3 text-left"
+              >
+                <p className="text-[11px] font-medium text-ink-700">Before we start</p>
+                <div className="space-y-1">
+                  <Label htmlFor="lead-name" className="text-[10px]">
+                    Name
+                  </Label>
+                  <Input
+                    id="lead-name"
+                    required
+                    value={leadName}
+                    onChange={(event) => setLeadName(event.target.value)}
+                    className="h-8 text-[11px]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="lead-email" className="text-[10px]">
+                    Email
+                  </Label>
+                  <Input
+                    id="lead-email"
+                    type="email"
+                    required
+                    value={leadEmail}
+                    onChange={(event) => setLeadEmail(event.target.value)}
+                    className="h-8 text-[11px]"
+                  />
+                </div>
                 <Button
-                  key={prompt}
-                  variant="outline"
+                  type="submit"
                   size="sm"
-                  onClick={() => void submit(prompt)}
-                  className="h-auto rounded-full px-2.5 py-1 text-[10px] font-normal text-ink-600"
+                  className="h-8 w-full text-[11px] text-white"
+                  style={{ backgroundColor: accent }}
                 >
-                  {prompt}
+                  Start chat
                 </Button>
-              ))}
-            </div>
+              </form>
+            )}
           </div>
         )}
 
         {messages.map((message, index) => {
           const mine = message.role === "user";
+          const streaming = !mine && busy && index === messages.length - 1;
           return (
             <div key={index} className={cn("flex", mine ? "justify-end" : "justify-start")}>
-              <div
-                className={cn(
-                  "max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-[11.5px] leading-relaxed",
-                  mine
-                    ? "rounded-br-sm bg-ink-900 text-white"
-                    : "rounded-bl-sm border border-ink-200/80 bg-white text-ink-700"
+              <div className={cn("max-w-[85%]", mine ? "items-end" : "items-start")}>
+                <div
+                  className={cn(
+                    "whitespace-pre-wrap rounded-2xl px-3 py-2 text-[11.5px] leading-relaxed",
+                    mine
+                      ? "rounded-br-sm text-white"
+                      : "rounded-bl-sm border border-ink-200/80 bg-white text-ink-700"
+                  )}
+                  style={mine ? { backgroundColor: accent } : undefined}
+                >
+                  {message.content ||
+                    (streaming && (
+                      <span className="flex items-center gap-1 py-1">
+                        {[0, 150, 300].map((delay) => (
+                          <span
+                            key={delay}
+                            className="h-1.5 w-1.5 animate-pulse rounded-full bg-ink-300"
+                            style={{ animationDelay: `${delay}ms` }}
+                          />
+                        ))}
+                      </span>
+                    ))}
+                </div>
+
+                {!mine && message.content && (
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                    {message.sources && message.sources.length > 0 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setSourcesOpen(message.sources)}
+                        className="h-6 gap-1 rounded-full px-2 text-[9.5px] text-ink-500"
+                      >
+                        <BookOpen className="h-2.5 w-2.5" /> {message.sources.length} source
+                        {message.sources.length === 1 ? "" : "s"}
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Copy reply"
+                      onClick={() => void copy(message, index)}
+                      className="h-6 w-6 text-ink-400 hover:text-ink-700"
+                    >
+                      {copied === index ? (
+                        <Check className="h-3 w-3" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
+                    </Button>
+                    {index === messages.length - 1 && !busy && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Regenerate reply"
+                        onClick={regenerate}
+                        className="h-6 w-6 text-ink-400 hover:text-ink-700"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                      </Button>
+                    )}
+                    {feedbackPath && message.messageID && (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Good reply"
+                          onClick={() => void feedback(message, "up")}
+                          className={cn(
+                            "h-6 w-6 hover:text-ink-700",
+                            message.feedback === "up" ? "text-emerald-600" : "text-ink-400"
+                          )}
+                        >
+                          <ThumbsUp className="h-3 w-3" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Bad reply"
+                          onClick={() => void feedback(message, "down")}
+                          className={cn(
+                            "h-6 w-6 hover:text-ink-700",
+                            message.feedback === "down" ? "text-red-600" : "text-ink-400"
+                          )}
+                        >
+                          <ThumbsDown className="h-3 w-3" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
                 )}
-              >
-                {message.content}
               </div>
             </div>
           );
         })}
 
-        {busy && (
-          <div className="flex justify-start">
-            <div className="flex items-center gap-1 rounded-2xl rounded-bl-sm border border-ink-200/80 bg-white px-3 py-2.5">
-              {[0, 150, 300].map((delay) => (
-                <span
-                  key={delay}
-                  className="h-1.5 w-1.5 animate-pulse rounded-full bg-ink-300"
-                  style={{ animationDelay: `${delay}ms` }}
-                />
-              ))}
-            </div>
-          </div>
-        )}
+        {notice && <p className="text-center text-[9.5px] text-ink-400">{notice}</p>}
 
         {error && (
           <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[10.5px] text-red-700">
@@ -184,15 +416,15 @@ export function AgentChat({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void submit(draft);
+          submit(draft);
         }}
         className="flex items-center gap-2 border-t border-ink-200/70 p-3"
       >
         <Input
           aria-label="Message"
-          placeholder="Message your agent…"
+          placeholder={needsLead ? "Enter your details to start" : "Message your agent…"}
           maxLength={publicLink ? 2000 : 16000}
-          disabled={busy}
+          disabled={busy || needsLead}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           className="h-9 min-w-0 flex-1 rounded-lg text-[11.5px]"
@@ -201,12 +433,51 @@ export function AgentChat({
           type="submit"
           size="icon"
           aria-label="Send message"
-          disabled={busy || !endpoint || !draft.trim()}
-          className="h-9 w-9 shrink-0"
+          disabled={busy || needsLead || !streamPath || !draft.trim()}
+          className="h-9 w-9 shrink-0 text-white"
+          style={{ backgroundColor: accent }}
         >
           <Send className="h-3.5 w-3.5" />
         </Button>
       </form>
+
+      {publicLink && (
+        <p className="pb-2 text-center text-[9px] text-ink-400">Powered by Axiom</p>
+      )}
+
+      <Dialog open={!!sourcesOpen} onOpenChange={(open) => !open && setSourcesOpen(undefined)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Sources used</DialogTitle>
+            <DialogDescription>
+              Retrieved from this agent&apos;s vectorized data sources.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="max-h-[55vh] space-y-2 overflow-y-auto">
+            {sourcesOpen?.map((source, index) => (
+              <li key={`${source.name}-${index}`} className="rounded-lg border border-ink-200 p-3">
+                <p className="text-[11.5px] font-medium text-ink-800">
+                  {source.url ? (
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:text-brand-dark hover:underline"
+                    >
+                      {source.name}
+                    </a>
+                  ) : (
+                    source.name
+                  )}
+                </p>
+                <p className="mt-1 whitespace-pre-wrap text-[10.5px] leading-relaxed text-ink-500">
+                  {source.snippet}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

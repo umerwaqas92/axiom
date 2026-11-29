@@ -2,6 +2,7 @@ package agents
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -14,13 +15,15 @@ import (
 var errConversationMissing = errors.New("conversation not found")
 
 type conversation struct {
-	ID        uuid.UUID `json:"id"`
-	Title     string    `json:"title"`
-	Channel   string    `json:"channel"`
-	Status    string    `json:"status"`
-	Preview   string    `json:"preview"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID           uuid.UUID `json:"id"`
+	Title        string    `json:"title"`
+	Channel      string    `json:"channel"`
+	Status       string    `json:"status"`
+	Preview      string    `json:"preview"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+	VisitorName  string    `json:"visitor_name"`
+	VisitorEmail string    `json:"visitor_email"`
 }
 type conversationListOutput struct {
 	Body struct {
@@ -32,10 +35,13 @@ type conversationMessagesInput struct {
 	ConversationID uuid.UUID `path:"conversationID"`
 }
 type conversationMessage struct {
-	ID        int64     `json:"id"`
-	Role      string    `json:"role"`
-	Content   string    `json:"content"`
-	CreatedAt time.Time `json:"created_at"`
+	ID        int64           `json:"id"`
+	Role      string          `json:"role"`
+	Content   string          `json:"content"`
+	CreatedAt time.Time       `json:"created_at"`
+	MessageID uuid.UUID       `json:"message_id"`
+	Sources   json.RawMessage `json:"sources"`
+	Feedback  string          `json:"feedback"`
 }
 type conversationMessagesOutput struct {
 	Body struct {
@@ -88,10 +94,20 @@ func (a *API) deleteAgentConversations(ctx context.Context, in *GetInput) (*dele
 	return out, nil
 }
 
-func (a *API) saveConversationTurn(ctx context.Context, agentID uuid.UUID, existing *uuid.UUID, channel, userText, reply string) (uuid.UUID, error) {
+func (a *API) saveConversationTurn(ctx context.Context, agentID uuid.UUID, existing *uuid.UUID, channel, userText, reply string, sources []chatSource, visitor *chatVisitor) (uuid.UUID, uuid.UUID, error) {
+	var messageID uuid.UUID
+	visitorName, visitorEmail := "", ""
+	if visitor != nil {
+		visitorName = strings.TrimSpace(visitor.Name)
+		visitorEmail = strings.TrimSpace(visitor.Email)
+	}
+	sourcesJSON, err := json.Marshal(sources)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
 	tx, err := a.svc.DB.Begin(ctx)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, uuid.Nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var id uuid.UUID
@@ -103,30 +119,37 @@ func (a *API) saveConversationTurn(ctx context.Context, agentID uuid.UUID, exist
 		if title == "" {
 			title = "New conversation"
 		}
-		err = tx.QueryRow(ctx, `insert into axiom_conversations(agent_id,channel,title) values($1,$2,$3) returning id`, agentID, channel, title).Scan(&id)
+		err = tx.QueryRow(ctx, `insert into axiom_conversations(agent_id,channel,title,visitor_name,visitor_email) values($1,$2,$3,$4,$5) returning id`,
+			agentID, channel, title, visitorName, visitorEmail).Scan(&id)
 	} else {
-		err = tx.QueryRow(ctx, `update axiom_conversations set updated_at=now() where id=$1 and agent_id=$2 and channel=$3 returning id`, *existing, agentID, channel).Scan(&id)
+		err = tx.QueryRow(ctx, `update axiom_conversations set updated_at=now(),
+ visitor_name=coalesce(nullif($4,''),visitor_name), visitor_email=coalesce(nullif($5,''),visitor_email)
+ where id=$1 and agent_id=$2 and channel=$3 returning id`, *existing, agentID, channel, visitorName, visitorEmail).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return uuid.Nil, errConversationMissing
+			return uuid.Nil, uuid.Nil, errConversationMissing
 		}
 	}
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, uuid.Nil, err
 	}
-	if _, err = tx.Exec(ctx, `insert into axiom_conversation_messages(conversation_id,role,content) values($1,'user',$2),($1,'assistant',$3)`, id, userText, reply); err != nil {
-		return uuid.Nil, err
+	if _, err = tx.Exec(ctx, `insert into axiom_conversation_messages(conversation_id,role,content) values($1,'user',$2)`, id, userText); err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	if err = tx.QueryRow(ctx, `insert into axiom_conversation_messages(conversation_id,role,content,sources) values($1,'assistant',$2,$3) returning message_id`,
+		id, reply, string(sourcesJSON)).Scan(&messageID); err != nil {
+		return uuid.Nil, uuid.Nil, err
 	}
 	var workspaceID uuid.UUID
 	if err = tx.QueryRow(ctx, `select workspace_id from axiom_agents where id=$1`, agentID).Scan(&workspaceID); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, uuid.Nil, err
 	}
 	if _, err = tx.Exec(ctx, `insert into axiom_credit_ledger(workspace_id,agent_id,conversation_id,kind,amount) values($1,$2,$3,'chat',1)`, workspaceID, agentID, id); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, uuid.Nil, err
 	}
 	if err = tx.Commit(ctx); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, uuid.Nil, err
 	}
-	return id, nil
+	return id, messageID, nil
 }
 
 func (a *API) listConversations(ctx context.Context, in *GetInput) (*conversationListOutput, error) {
@@ -136,7 +159,8 @@ func (a *API) listConversations(ctx context.Context, in *GetInput) (*conversatio
 	}
 	rows, err := a.svc.DB.Query(ctx, `select c.id,c.title,c.channel,c.status,
  coalesce((select left(m.content,240) from axiom_conversation_messages m where m.conversation_id=c.id order by m.id desc limit 1),''),
- c.created_at,c.updated_at
+ c.created_at,c.updated_at,
+ c.visitor_name,c.visitor_email
  from axiom_conversations c where c.agent_id=$1 order by c.updated_at desc limit 200`, agentID)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Could not load conversations", err)
@@ -162,7 +186,7 @@ func (a *API) conversationMessages(ctx context.Context, in *conversationMessages
 	if !exists {
 		return nil, huma.Error404NotFound("Conversation not found")
 	}
-	rows, err := a.svc.DB.Query(ctx, `select m.id,m.role,m.content,m.created_at from axiom_conversation_messages m join axiom_conversations c on c.id=m.conversation_id where c.id=$1 and c.agent_id=$2 order by m.id`, in.ConversationID, agentID)
+	rows, err := a.svc.DB.Query(ctx, `select m.id,m.role,m.content,m.created_at,m.message_id,m.sources,m.feedback from axiom_conversation_messages m join axiom_conversations c on c.id=m.conversation_id where c.id=$1 and c.agent_id=$2 order by m.id`, in.ConversationID, agentID)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Could not load messages", err)
 	}

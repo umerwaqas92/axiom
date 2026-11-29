@@ -173,7 +173,7 @@ function OptimizePanel() {
       </div>
       <div className="rounded-xl border border-ink-200/70 bg-white p-3">
         <p className="flex items-center gap-1.5 text-[10px] font-medium text-ink-800">
-          <Sparkle className="h-3 w-3 text-accent" /> Backstage suggestion
+          <Sparkle className="h-3 w-3 text-brand" /> Backstage suggestion
         </p>
         <p className="mt-1 text-[10px] leading-relaxed text-ink-500">
           18 conversations asked about the new return window. Update the policy source
@@ -265,7 +265,7 @@ export function Lifecycle() {
           </div>
 
           <div className="relative">
-            <div className="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-br from-accent-soft/60 via-white to-[#F5ECFF]/60 blur-xl" />
+            <div className="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-br from-brand-soft/60 via-white to-[#F5ECFF]/60 blur-xl" />
             <div className="rounded-3xl border border-ink-200 bg-[#FCFCFA] p-3 shadow-lift sm:p-4">
               <div className="mb-3 flex items-center justify-between px-1">
                 <div className="flex items-center gap-2">

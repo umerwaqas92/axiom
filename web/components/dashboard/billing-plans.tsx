@@ -68,7 +68,7 @@ export function BillingPlans() {
             }`}
           >
             {p.popular && (
-              <span className="absolute -top-2 left-3 rounded-full bg-accent px-2 py-0.5 text-[8px] font-medium uppercase tracking-wider text-white">
+              <span className="absolute -top-2 left-3 rounded-full bg-brand px-2 py-0.5 text-[8px] font-medium uppercase tracking-wider text-white">
                 Popular
               </span>
             )}

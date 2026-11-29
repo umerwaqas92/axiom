@@ -63,11 +63,15 @@ const config: Config = {
   				'950': '#060608',
   				DEFAULT: '#0B0B0E'
   			},
-  			accent: {
-  				DEFAULT: '#2F5BFF',
-  				soft: '#E8EDFF',
-  				dark: '#1F3FCC'
-  			},
+  			brand: {
+				DEFAULT: '#2F5BFF',
+				soft: '#E8EDFF',
+				dark: '#1F3FCC'
+			},
+			accent: {
+				DEFAULT: 'hsl(var(--accent))',
+				foreground: 'hsl(var(--accent-foreground))'
+			},
   			paper: '#F7F6F2',
   			cream: '#FBFAF6'
   		},

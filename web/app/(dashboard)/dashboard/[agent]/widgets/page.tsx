@@ -54,11 +54,11 @@ export default function WidgetsPage() {
                     <div className="mt-1 h-1 w-full rounded bg-ink-100" />
                     <div className="mt-0.5 h-1 w-3/4 rounded bg-ink-100" />
                   </div>
-                  <div className="rounded border border-accent/40 bg-accent-soft/40 p-1.5">
-                    <div className="h-1 w-8 rounded bg-accent/30" />
-                    <div className="mt-1 h-2 w-10 rounded bg-accent" />
-                    <div className="mt-1 h-1 w-full rounded bg-accent/20" />
-                    <div className="mt-0.5 h-1 w-3/4 rounded bg-accent/20" />
+                  <div className="rounded border border-brand/40 bg-brand-soft/40 p-1.5">
+                    <div className="h-1 w-8 rounded bg-brand/30" />
+                    <div className="mt-1 h-2 w-10 rounded bg-brand" />
+                    <div className="mt-1 h-1 w-full rounded bg-brand/20" />
+                    <div className="mt-0.5 h-1 w-3/4 rounded bg-brand/20" />
                   </div>
                 </div>
               </div>

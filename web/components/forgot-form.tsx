@@ -28,7 +28,7 @@ export function ForgotForm() {
           If an account exists for that address, a reset link is on its way. The link
           expires in 30 minutes.
         </p>
-        <p className="mt-3 rounded-lg bg-accent-soft/60 px-3 py-2 text-[11px] text-accent-dark">
+        <p className="mt-3 rounded-lg bg-brand-soft/60 px-3 py-2 text-[11px] text-brand-dark">
           UI preview — no email is actually sent.
         </p>
         <Link href="/login" className="btn-primary mt-6 w-full">
@@ -64,7 +64,7 @@ export function ForgotForm() {
               required
               autoComplete="email"
               placeholder="you@company.com"
-              className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[13px] text-ink-900 placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-accent/15"
+              className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[13px] text-ink-900 placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-brand/15"
             />
           </div>
         </div>

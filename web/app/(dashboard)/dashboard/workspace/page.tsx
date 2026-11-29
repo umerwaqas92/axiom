@@ -20,7 +20,7 @@ const members = [
 
 const roles = [
   ["Owner", "Full access, including billing and team management.", "1 member", "bg-amber-50 text-amber-700"],
-  ["Member", "Manage agents and data. Cannot edit billing or members.", "1 member", "bg-accent-soft text-accent-dark"],
+  ["Member", "Manage agents and data. Cannot edit billing or members.", "1 member", "bg-brand-soft text-brand-dark"],
   ["Support Associate", "Helpdesk only. Reply, tag, and resolve tickets.", "1 member", "bg-emerald-50 text-emerald-700"],
   ["Viewer", "Read-only access to agents and analytics.", "1 member", "bg-ink-100 text-ink-600"],
 ];

@@ -108,7 +108,7 @@ export function Pricing() {
               }`}
             >
               {plan.highlight && (
-                <span className="absolute -top-2.5 left-6 rounded-full bg-accent px-2.5 py-0.5 text-[9px] font-medium uppercase tracking-[0.12em] text-white">
+                <span className="absolute -top-2.5 left-6 rounded-full bg-brand px-2.5 py-0.5 text-[9px] font-medium uppercase tracking-[0.12em] text-white">
                   Most popular
                 </span>
               )}

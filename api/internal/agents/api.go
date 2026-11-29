@@ -29,6 +29,8 @@ func Register(api huma.API, svc *Service, authSvc *auth.Service) {
 	a.registerAnalytics(api)
 	a.registerProcedures(api)
 	a.registerTests(api)
+	a.registerWidget(api)
+	a.registerStreaming(api)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "list-agents",

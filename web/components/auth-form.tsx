@@ -116,7 +116,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
                 required
                 autoComplete="name"
                 placeholder="Maya Chen"
-                className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[13px] text-ink-900 placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-accent/15"
+                className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[13px] text-ink-900 placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-brand/15"
               />
             </div>
           </div>
@@ -134,7 +134,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
                 name="workspace"
                 autoComplete="organization"
                 placeholder="Acme Support"
-                className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[13px] text-ink-900 placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-accent/15"
+                className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[13px] text-ink-900 placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-brand/15"
               />
             </div>
           </div>
@@ -153,7 +153,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
               required
               autoComplete="email"
               placeholder="you@company.com"
-              className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[13px] text-ink-900 placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-accent/15"
+              className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-[13px] text-ink-900 placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-brand/15"
             />
           </div>
         </div>
@@ -184,7 +184,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
               minLength={10}
               autoComplete={mode === "login" ? "current-password" : "new-password"}
               placeholder={mode === "login" ? "Enter your password" : "Create a password"}
-              className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-10 text-[13px] text-ink-900 placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-accent/15"
+              className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-10 text-[13px] text-ink-900 placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-2 focus:ring-brand/15"
             />
             <button
               type="button"
@@ -256,7 +256,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       </form>
 
       {notice && (
-        <p className="mt-3 rounded-lg bg-accent-soft/60 px-3 py-2 text-[11px] text-accent-dark">
+        <p className="mt-3 rounded-lg bg-brand-soft/60 px-3 py-2 text-[11px] text-brand-dark">
           {notice}
         </p>
       )}
