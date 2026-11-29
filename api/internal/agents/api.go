@@ -21,6 +21,7 @@ func Register(api huma.API, svc *Service, authSvc *auth.Service) {
 	a := &API{svc: svc, auth: authSvc}
 	huma.Register(api, huma.Operation{OperationID: "workspace-usage", Method: http.MethodGet, Path: "/v1/workspaces/{workspaceID}/usage"}, a.usage)
 	a.registerSources(api)
+	a.registerSuggestions(api)
 	a.registerKeys(api)
 	a.registerChannels(api)
 	a.registerInstructions(api)

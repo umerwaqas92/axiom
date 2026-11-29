@@ -30,6 +30,7 @@ import {
   Zap,
   CreditCard,
   KeyRound,
+  Lightbulb,
 } from "lucide-react";
 
 import { LogoMark } from "../icons";
@@ -83,6 +84,7 @@ function buildNav(agentId: string) {
     build: [
       { label: "Instructions", href: at("instructions"), icon: BookOpen },
       { label: "Data Sources", href: at("sources"), icon: Database },
+      { label: "Suggestions", href: at("sources/suggestions"), icon: Lightbulb },
       { label: "Actions", href: at("actions"), icon: Zap },
       { label: "Procedures", href: at("procedures"), icon: Workflow },
     ] as NavItem[],
@@ -102,6 +104,7 @@ function buildNav(agentId: string) {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function itemActive(pathname: string, href: string) {
+  if (href.endsWith("/sources") && pathname.startsWith(href + "/suggestions")) return false;
   return pathname === href || pathname.startsWith(href + "/");
 }
 
