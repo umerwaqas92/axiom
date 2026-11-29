@@ -1,0 +1,1984 @@
+---
+title: "Chatbase — Platform & Dashboard Reference"
+description: "A complete functional reference for Chatbase: workspaces, users, roles, the AI agent builder, channels, helpdesk, analytics, developer platform, and dashboard information architecture."
+category: "Product Research"
+status: "complete"
+updated: "2026-11-29"
+source: "https://www.chatbase.co"
+---
+
+# Chatbase — Platform & Dashboard Reference
+
+Chatbase is an **AI agent platform for customer experience**. A business builds one agent trained on its own content, gives it instructions, procedures, and tools, deploys it across web, email, voice, and messaging, and operates the human side in a built-in helpdesk.
+
+This document covers two things:
+
+1. **What the product does** — every capability across the agent lifecycle.
+2. **How the dashboard is organized** — every screen, tab, and control.
+
+> **Core mental model**
+> Train → Instruct → Equip → Test → Deploy → Operate → Improve → Engage.
+
+**Link conventions used in this document**
+
+- **Public pages** link directly to `chatbase.co`.
+- **Documentation** links point to the public docs.
+- **Dashboard** links use the live URL pattern with placeholders:
+  - `WORKSPACE` — the workspace slug, e.g. `umer-waqas-team-6a5c132e`
+  - `AGENT` — the agent ID, e.g. `0q2BJWyEXoFjrvMdbUnPe`
+  - Base: `https://www.chatbase.co/dashboard/WORKSPACE`
+  - Agent base: `https://www.chatbase.co/dashboard/WORKSPACE/chatbot/AGENT`
+- Replace the placeholders with your own IDs to open the exact screen. A **full URL directory** is in [§24](#24-full-dashboard-url-directory).
+
+---
+
+## Contents
+
+| Part | Sections |
+| --- | --- |
+| Product | [1. At a glance](#1-at-a-glance) · [2. Agent lifecycle](#2-the-agent-lifecycle) · [3. Functional areas](#3-functional-areas) |
+| Dashboard | [4. Information architecture](#4-dashboard-information-architecture) · [5. Screen-by-screen](#5-screen-by-screen-reference) |
+| Commercial | [6. Plans and limits](#6-plans-and-limits) · [7. Security](#7-security-and-compliance) |
+| Operations | [8. Key flows](#8-key-product-flows) · [9. Glossary](#9-glossary) · [10. Positioning](#10-notes-on-positioning) |
+| Deep dive | [11. Configuration controls](#11-deep-dive-configuration-controls) · [12. Data model](#12-implied-data-model) · [13. Build checklist](#13-build-checklist-dashboard-parity) |
+| Administration | [14. Workspaces](#14-workspaces) · [15. Users and contacts](#15-users-and-contacts) · [16. Roles and permissions](#16-roles-and-permissions) · [17. Auth and security](#17-authentication-and-account-security) |
+| Advanced | [18. Helpdesk operations](#18-helpdesk-operations-deep-dive) · [19. Backstage](#19-backstage-deep-dive) · [20. Behavior and language](#20-behavior-language-and-content-handling) |
+| Reference | [21. Integrations](#21-integrations-directory) · [22. Developer platform](#22-developer-platform-directory) · [23. Public pages](#23-public-site-and-company-pages) · [24. URL directory](#24-full-dashboard-url-directory) |
+
+
+---
+
+## 1. At a glance
+
+| Item | Detail |
+| --- | --- |
+| Category | AI agents for customer support, sales, and product guidance ([home](https://www.chatbase.co/), [product overview](https://www.chatbase.co/features/product-overview)) |
+| Primary users | Support leads, CX teams, founders, marketers, developers ([use cases](https://www.chatbase.co/use-cases/customer-support-agent)) |
+| Build model | No-code agent builder; optional API, CLI, SDKs, MCP ([docs](https://www.chatbase.co/docs/developer-guides/overview)) |
+| Knowledge | Website crawl, files, text, Q&A, Notion, past tickets, macros ([Data Sources docs](https://www.chatbase.co/docs/user-guides/chatbot/data-sources)) |
+| Channels | Chat, Help Page, Center Stage, email, phone/voice, WhatsApp, Messenger, Instagram, Slack, helpdesks, SDKs ([channels docs](https://www.chatbase.co/docs/user-guides/chatbot/channels)) |
+| Actions | Shopify, Stripe, escalations, live chat, Calendly/Cal.com, lead capture, Slack, web search, custom API ([Actions docs](https://www.chatbase.co/docs/user-guides/chatbot/actions)) |
+| Human side | Built-in Helpdesk with shared inbox, tickets, takeover, CSAT ([Helpdesk](https://www.chatbase.co/features/helpdesk)) |
+| Compliance | SOC 2 Type II, GDPR, HIPAA (Enterprise, BAA, zero retention) ([Security](https://www.chatbase.co/security), [Trust Center](https://trust.chatbase.co/)) |
+| Business model | Credit-based subscriptions + Enterprise commitments + add-ons ([Pricing](https://www.chatbase.co/pricing)) |
+| Workspaces | Isolated containers for agents, members, plan, credits, and billing ([docs](https://www.chatbase.co/docs/user-guides/workspace/manage)) |
+| Users (team) | Owner, Member, Viewer, Support Associate; custom roles on Enterprise ([docs](https://www.chatbase.co/docs/user-guides/workspace/settings)) |
+| Users (customers) | Contacts with External ID, attributes, identity verification, per-user conversations ([docs](https://www.chatbase.co/docs/user-guides/chatbot/contacts/contacts-overview)) |
+
+---
+
+## 2. The agent lifecycle
+
+Chatbase frames the product as four stages. Every dashboard area maps to one of them.
+
+### 2.1 Build
+
+Connect data sources, define the agent's role, set guardrails. No code, ready in minutes.
+
+- **Instructions** — role, tone, language, formatting rules. ([docs](https://www.chatbase.co/docs/user-guides/chatbot/build))
+- **Data Sources** — the content the agent answers from. ([docs](https://www.chatbase.co/docs/user-guides/chatbot/data-sources))
+- **Actions** — tools the agent can call. ([docs](https://www.chatbase.co/docs/user-guides/chatbot/actions))
+- **Procedures** — multi-step SOPs written in plain English. ([product](https://www.chatbase.co/features/procedures))
+- **Widgets** — interactive UI the agent can render in chat. ([product](https://www.chatbase.co/features/widgets))
+- **Voice** — how the agent sounds and behaves on calls. ([product](https://www.chatbase.co/voice), [docs](https://www.chatbase.co/docs/user-guides/chatbot/voice))
+- **Guardrails** — behavioral rules and abuse protection. ([docs](https://www.chatbase.co/docs/user-guides/chatbot/guardrails))
+
+### 2.2 Test
+
+Validate before customers see it.
+
+- **Playground** — chat with the agent, inspect what it checked. ([docs](https://www.chatbase.co/docs/user-guides/chatbot/playground))
+- **Tests** — simulated customers, automatic grading, expected-action checks. ([docs](https://www.chatbase.co/docs/user-guides/chatbot/tests))
+- **Compare** — side-by-side configuration variants. ([docs](https://www.chatbase.co/docs/user-guides/chatbot/build))
+
+### 2.3 Deploy
+
+Publish across channels with one click. Each channel is configured independently but shares the same knowledge and behavior. ([Channels docs](https://www.chatbase.co/docs/user-guides/chatbot/channels))
+
+### 2.4 Optimize
+
+Track resolution rates, review escalations, refine instructions.
+
+- **Analytics** — chats, topics, sentiment, widgets, helpdesk metrics. ([docs](https://www.chatbase.co/docs/user-guides/chatbot/analytics))
+- **Suggestions** — knowledge gaps and contradictions. ([docs](https://www.chatbase.co/docs/user-guides/chatbot/data-sources))
+- **Backstage** — ask questions about all conversations; get drafted fixes. ([product](https://www.chatbase.co/features/backstage))
+
+---
+
+## 3. Functional areas
+
+### 3.1 Agent builder
+
+#### Instructions
+
+**Links:** [Dashboard instructions](/dashboard/WORKSPACE/chatbot/AGENT/instructions) · [Docs](https://www.chatbase.co/docs/user-guides/chatbot/build) · [Product overview](https://www.chatbase.co/features/product-overview)
+
+| Control | Purpose |
+| --- | --- |
+| Base preset | Customer support agent / Sales agent / Custom prompt / General |
+| General editor | Role, scope, language detection, formatting rules |
+| Guardrails editor | Behavioral constraints (what not to do, escalation policy) |
+| Model | Auto or a specific frontier model |
+| Temperature | Reserved ↔ Creative |
+| Compare | Test two configurations side by side |
+| Draft / Publish | Changes are staged until published; versions can be restored |
+
+Instructions apply globally, with an optional per-channel override. On the Chat Bubble overview, **Sync with global instructions** can be toggled off to give the channel its own prompt.
+
+#### Data Sources
+
+**Links:** [Dashboard data sources](/dashboard/WORKSPACE/chatbot/AGENT/sources) · [Docs](https://www.chatbase.co/docs/user-guides/chatbot/data-sources) · [Suggestions docs](https://www.chatbase.co/docs/user-guides/chatbot/data-sources)
+
+| Source type | Use it for |
+| --- | --- |
+| Website | Public site or help center; crawl links or sitemap |
+| Private links | Pages behind a login (Business/Enterprise) |
+| Files | `.pdf`, `.txt`, `.doc`, `.docx` up to 20 MB each |
+| Text snippet | Policies or notes that live nowhere else |
+| Q&A | One exact, consistent answer (e.g. pricing) |
+| Notion | Imported and synced pages |
+| Tickets | Closed Zendesk/Salesforce tickets (paid) |
+| Zendesk macros | Reuse support macros as knowledge (paid) |
+
+Operational behavior:
+
+- Sources are picked up within seconds — no manual retrain.
+- Auto-resync keeps websites and Notion current.
+- Per-source preview, metadata, link review, include/exclude.
+- Usage is metered against the plan's storage allowance.
+- Suggestions flags missing or conflicting content.
+
+#### Actions
+
+**Links:** [Dashboard actions](/dashboard/WORKSPACE/chatbot/AGENT/actions) · [Docs](https://www.chatbase.co/docs/user-guides/chatbot/actions) · [Integrations](https://www.chatbase.co/integrations)
+
+Actions are tools the agent decides to call mid-conversation. Each has:
+
+- **Name and description**
+- **When to use** instructions (natural language)
+- **Channel availability** (web, WhatsApp, email, phone, …)
+- **Only-in-Procedures** mode
+
+| Group | Actions |
+| --- | --- |
+| Support & handoff | Escalations, Chatbase live chat, Zendesk Messaging, Sunshine, Freshchat, Salesforce live chat, transfer to phone |
+| Commerce | Shopify (products, cart, orders, returns, exchanges, profile, addresses, tags), Stripe (invoices, subscriptions, customer info) |
+| Lead capture | Collect leads, Collect data, Custom form |
+| Scheduling | Cal.com, Calendly |
+| Messaging | Slack notifications, Suggested messages, Custom button |
+| Custom | Call API, run client-side code, call API + show Widget, show Widget |
+| Research | Web search |
+
+Plan limits cap how many actions can be enabled per agent.
+
+#### Procedures
+
+**Links:** [Dashboard procedures](/dashboard/WORKSPACE/chatbot/AGENT/procedures) · [Product page](https://www.chatbase.co/features/procedures) · [Docs: Build](https://www.chatbase.co/docs/user-guides/chatbot/build)
+
+Procedures turn answers into completed tasks. They are written as numbered steps in plain English and can call Actions inline.
+
+```text
+1. Greet the customer and ask how to help.
+2. Ask for the order number or email.
+3. Use lookup_order to retrieve the order.
+4. Confirm which item the customer wants to return.
+5. Check the return-window eligibility.
+6. Use payment_info to retrieve payment details.
+```
+
+- Templates are grouped by E-commerce, Support, Billing, and Sales.
+- Statuses: Active, Inactive, Draft.
+- Same steps, same order, same checks for every customer.
+- Editable in minutes; no deployment cycle.
+
+#### Widgets
+
+**Links:** [Dashboard widgets](/dashboard/WORKSPACE/chatbot/AGENT/widgets) · [Product page](https://www.chatbase.co/features/widgets) · [Developer docs](https://www.chatbase.co/docs/developer-guides/overview)
+
+Widgets replace walls of text with usable interfaces rendered inside the conversation.
+
+- Product galleries, carts, and checkout
+- Booking and slot pickers
+- Subscription and plan cards
+- Forms and case submission
+- Charts and usage
+- Order and flight trackers
+- Status and account cards
+
+Start from a template or build custom. Widgets can be surfaced through Custom Actions.
+
+#### Voice
+
+**Links:** [Dashboard voice](/dashboard/WORKSPACE/chatbot/AGENT/voice) · [Product page](https://www.chatbase.co/voice) · [Docs](https://www.chatbase.co/docs/user-guides/chatbot/voice) · [Voice API](https://www.chatbase.co/docs/api-reference/v2/voice)
+
+| Setting | Options |
+| --- | --- |
+| Voice mode | Live voice (realtime, interruptible, 7 languages) or Classic voice (100+ languages, cloned voices) |
+| Transcriber | Language, model, silence threshold, noise sensitivity |
+| Agent voice | Voice, pace, tone |
+| Messages | Initial greeting, error message |
+| Session | Allow interruptions, end after silence, allow text input mid-call |
+| Visualization | Basic or Orb |
+| Recordings | Retention policy |
+| Limits | Concurrent sessions, max duration, daily calls |
+
+Voice reuses the same instructions, Data Sources, Procedures, and Actions as text chat. Phone calls are always voice.
+
+#### Guardrails
+
+**Links:** [Dashboard guardrails](/dashboard/WORKSPACE/chatbot/AGENT/security) · [Docs](https://www.chatbase.co/docs/user-guides/chatbot/guardrails)
+
+Two distinct concepts share the name:
+
+1. **Guardrail instructions** — behavioral rules in the Instructions editor.
+2. **Guardrails page** — abuse protection:
+   - Rate limit (messages per N seconds, custom message)
+   - Spam detection at messages 2, 4, 8, and 16
+   - Country blocklists
+
+### 3.2 Testing
+
+**Playground**
+
+- Live preview of the agent with the real configuration.
+- Switch channels while testing.
+- Inspect which sources were checked and which actions ran.
+
+**Tests**
+
+A test is a conversation between the agent and a simulated customer:
+
+1. You define the customer persona, their goal, and the success criterion.
+2. Another model plays the customer (it never sees the agent's prompt).
+3. The agent replies with its real instructions, sources, actions, and procedures.
+4. A judge model grades the finished conversation.
+5. Expected Actions are checked automatically.
+
+Tests run against the **published** agent, so publish first, then compare pass rates across versions. Test credits are separate from message credits.
+
+### 3.3 Channels
+
+| Channel | Description |
+| --- | --- |
+| Chat Bubble | Floating widget on any website; fully styleable |
+| Help Page | Chatbase-hosted standalone help experience |
+| Center Stage | Full-focus chat centered over the site |
+| Email | Agent owns an address on your domain; reads whole threads and attachments |
+| Phone | Inbound calls via Twilio, SIP trunk, 3CX, or Genesys |
+| WhatsApp | Inbound replies, templates, catalog, outbound campaigns |
+| Messenger | Facebook Page DMs |
+| Instagram | Instagram DMs |
+| Slack | Internal knowledge agent via mentions and DMs |
+| Zendesk / Zendesk Messaging | Draft, auto-reply, escalate, or replace the bot |
+| Salesforce | Cases, drafts, auto-reply, live chat |
+| Shopify | In-store assistant |
+| WordPress | Official plugin |
+| API / Zapier | Programmatic and no-code access (paid) |
+| iOS / Android SDK | Native in-app assistants |
+
+Channel configuration is independent: appearance, capabilities, actions, and voice can differ per surface while knowledge stays shared.
+
+**Chat Bubble options** include branding (logo, colors, typography, radius), watermark removal, consent disclaimer, attachments, voice button, localization, A/B testing, and display rules.
+
+**Email** handles long threads, forwarded messages, attachments, identity verification, spam/phishing filtering, and escalation with the full chain.
+
+**Outbound campaigns** send one WhatsApp template to many contacts, with audience filters, personalization, delivery funnel, and AI-reply vs human-takeover behavior.
+
+### 3.4 Missions (Beta)
+
+Goal-driven autonomous follow-up.
+
+- A **run** is one mission working with one person or company.
+- A **signal** starts or advances a run (contact created, product event, reply).
+- The mission agent plans the next step: email, WhatsApp, call, wait, or ask you.
+- Anything customer-facing can require **approval**.
+- **Outcomes** define success, optionally with a dollar value; **milestones** mark progress.
+- **Test runs** use chosen contacts and a movable clock.
+- **In-app messages** appear in the Chat Bubble or Side Panel the next time an identified contact visits (within 7 days).
+- The mission agent does not write replies — the agent's channels do, using its normal configuration.
+
+**Mission configuration** ([docs](https://www.chatbase.co/docs/user-guides/missions/configure-a-mission)):
+
+- Goal and outcomes, with optional dollar value
+- Audience and who a run applies to
+- Strategy, milestones (up to 50), and timing (e.g. "Day 3")
+- Channels and actions: in-app message, email, WhatsApp, phone call
+- Team and data actions: ask me when stuck, create a Linear task, edit a contact, add a contact
+- Read and search: research a person, read/search conversations and tickets, find contacts at a company, list WhatsApp templates
+- Approvals: manual by default, optional auto-run, routing to email/Slack/DM, fallback if nobody decides
+- Guardrails: credits per month (default 1,000), messages per person per day/week, people per company per week, sending hours, never-contact list
+- End conditions: goal reached, failed, out of time, or stopped
+
+Available on Business and above; not on HIPAA accounts.
+
+### 3.5 Helpdesk
+
+The human side of the same conversation.
+
+- Shared omnichannel inbox: web, email, WhatsApp, Messenger, Instagram.
+- Async ticket creation or live takeover with the full transcript.
+- AI summary attached to every escalation.
+- Custom statuses, priority, tags, custom fields, teams, assignment.
+- Merging, child tickets, ticket reuse, saved views, filters, export.
+- Macros, AI draft replies, triggers, automations, Slack threads.
+- CSAT surveys, attendance, scheduling, translation.
+- Works standalone or alongside Zendesk, Intercom, Freshdesk, Gorgias, Help Scout, Zoho Desk, HubSpot, Salesforce, Odoo.
+
+### 3.6 Analytics
+
+| Page | What it measures |
+| --- | --- |
+| Chats | Resolution rate, conversations, messages, thumbs up/down, DAU/WAU/stickiness, country, channel, actions used |
+| Topics | Clustered customer intents over time |
+| Sentiment | Mood trends and drivers |
+| Widgets | Widget engagement and completion |
+| Helpdesk | Volume, response times, resolution, CSAT, agent performance |
+
+**Resolution rate** counts only ended conversations where the agent resolved the issue without a ticket or live-chat escalation.
+
+### 3.7 Backstage
+
+An AI operations layer over the agent's own data.
+
+- Ask in plain English about all conversations across channels.
+- Surfaces themes, shifts, and emerging complaints.
+- Links every answer back to the underlying conversations.
+- Drafts fixes: instructions, procedures, actions.
+- Can audit the agent on a schedule.
+- Connects to Slack and iMessage for on-the-go operation.
+
+### 3.8 Contacts (end-users)
+
+**Links:** [Dashboard contacts](/dashboard/WORKSPACE/chatbot/AGENT/contacts) · [Contacts docs](https://www.chatbase.co/docs/user-guides/chatbot/contacts/contacts-overview)
+
+Chatbase has two kinds of users: **workspace users** (your team, covered in [§16](#16-roles-and-permissions)) and **end-users** (your customers, stored as contacts here).
+
+- Name, email, external ID, phone, custom attributes.
+- Bulk import from CSV/XLSX.
+- Manual add, column configuration, attribute management.
+- Identity verification links a signed-in user to their contact record.
+- Shared across Outbound audiences and Missions.
+
+### 3.9 Integrations
+
+Connections are OAuth- or credential-based and unlock both channels and actions.
+
+| Category | Tools |
+| --- | --- |
+| Helpdesk & ticketing | Zendesk, Zendesk Sunshine, Freshdesk, Gorgias, Help Scout, Intercom, Zoho Desk, HubSpot, Salesforce, Odoo, Linear |
+| Commerce & billing | Shopify, Stripe |
+| Messaging | WhatsApp, Messenger, Instagram, Slack |
+| Voice | Twilio, SIP trunk, 3CX, Genesys |
+| Scheduling | Calendly, Cal.com |
+| Knowledge | Website, files, Notion, text, Q&A, tickets |
+| Automation | Zapier, Webhooks, API |
+
+### 3.10 Developer surface
+
+| Feature | Detail |
+| --- | --- |
+| REST API v2 | Agents, conversations, search, sources, helpdesk, WhatsApp, voice sessions, client actions |
+| Streaming | Token streaming for custom chat UIs |
+| Webhooks | Chat started/ended, lead captured, and related events |
+| CLI | Manage agents, sources, and conversations from a terminal or CI |
+| SDKs | iOS (Swift) and Android (Kotlin) |
+| MCP | Connect Claude, Cursor, VS Code, opencode, and other MCP clients |
+| Embed | Script tag for Chat Bubble and Center Stage; iframe and direct link |
+
+---
+
+## 4. Dashboard information architecture
+
+The dashboard has two navigation levels.
+
+### 4.1 Level 1 — Workspace
+
+```text
+Workspace
+├── Agents
+├── Usage
+└── Workspace settings
+    ├── General
+    ├── Members
+    ├── Plans
+    ├── Billing
+    ├── API keys
+    ├── Audit logs      (Enterprise)
+    └── AI tools
+```
+
+### 4.2 Level 2 — Inside an agent
+
+```text
+Agent
+├── Backstage
+├── Playground
+├── Build
+│   ├── Instructions
+│   ├── Data Sources
+│   │   └── Suggestions
+│   ├── Actions
+│   ├── Widgets
+│   ├── Procedures
+│   ├── Voice
+│   ├── Missions        (Beta)
+│   ├── Suggestions
+│   └── Guardrails
+├── Activity
+│   ├── Conversations
+│   ├── Leads
+│   └── Collected data
+├── Analytics
+│   ├── Chats
+│   ├── Topics
+│   ├── Sentiment
+│   └── Widgets
+├── Tests
+├── Contacts
+├── Channels
+├── Integrations
+├── Outbound
+├── Helpdesk inbox
+└── Settings
+    ├── General
+    ├── Email
+    ├── Helpdesk
+    │   ├── Email
+    │   ├── Members
+    │   ├── Teams & assignment
+    │   ├── Scheduling
+    │   ├── Ticket reuse
+    │   ├── Triggers
+    │   ├── Automations
+    │   ├── Ticket statuses
+    │   ├── Tags
+    │   ├── Translation
+    │   ├── AI draft replies
+    │   ├── Macros
+    │   └── CSAT surveys
+    ├── Custom fields
+    ├── Custom domains
+    ├── Webhooks
+    └── Notifications
+```
+
+> **Note:** The Helpdesk item has its own 13-page sub-navigation, separate from the top-level helpdesk inbox.
+
+---
+
+## 5. Screen-by-screen reference
+
+### 5.1 Agents list
+
+- One card per agent: name, last sync, Playground shortcut.
+- **New AI agent** creates another agent (plan-limited).
+- Workspace switcher and search in the header.
+
+### 5.2 Playground
+
+The configuration cockpit.
+
+**Left panel**
+
+- Channel selector (Chat Bubble and others).
+- **Chat as user** toggle.
+- **Preview** and **Deploy**.
+- Tabs: **Overview**, **Display**, **Voice**, **Actions**.
+
+**Overview tab**
+
+- Model (Auto; advanced models gated by plan).
+- Data Sources summary: sync state, storage used, link count.
+- Instructions editor with **Sync with global instructions**.
+- Visibility toggle: disabled channels receive no traffic.
+- Appearance and branding controls.
+
+**Right panel**
+
+- Live widget preview using the real agent and theme.
+
+### 5.3 Instructions
+
+- Base Instructions preset dropdown.
+- **General** editor: role, language handling, formatting.
+- **Guardrails** editor: prohibitions and escalation policy.
+- **Model configuration** card: model dropdown and temperature.
+- **Compare** for variant testing.
+- Global **Publish** with change count.
+
+### 5.4 Data Sources
+
+- Add cards: files, website, text, Q&A, Notion, tickets, Zendesk macros.
+- List controls: search, type filter, sort, bulk select, page size, pagination.
+- Storage meter: used vs plan allowance.
+- Row actions: crawl links, preview, resync, delete.
+- Last-synced indicator and retrain.
+
+### 5.5 Actions
+
+- **Create Action** opens a type picker.
+- Card catalog grouped by category; each card lists concrete sub-actions.
+- Filters: search and type.
+- Enabled count tracks the plan limit.
+
+### 5.6 Widgets
+
+- **My Widgets** and **Create Widgets**.
+- Filter by type; empty state prompts creation.
+- Builder supports forms, cards, galleries, charts, and custom layouts.
+
+### 5.7 Procedures
+
+- **My Procedures** and **Templates** tabs.
+- Status filter (Active, Inactive, Draft).
+- **Add Procedure** opens the step editor.
+- Templates grouped by E-commerce, Support, Billing, Sales.
+
+### 5.8 Voice
+
+- Mode comparison cards.
+- Credit usage explainer.
+- Model, temperature, transcriber, voice, messages.
+- Session behavior, visualization, recordings, limits.
+
+### 5.9 Guardrails
+
+- **Auto protection**: rate limit and spam detection.
+- **Blocklists**: countries and custom rules.
+
+### 5.10 Suggestions
+
+- Knowledge-base audit.
+- Filters by severity; sort by criticality.
+- Flags conflicts across sources and missing content based on real questions.
+
+### 5.11 Activity
+
+- **Conversations**: list + transcript pane with Chat and Details tabs.
+- **Leads**: table with configurable columns and export.
+- **Collected data**: values captured by data-collection actions.
+
+### 5.12 Analytics
+
+- Date range selector with previous-period comparison.
+- KPI cards, trend charts, country and channel breakdowns.
+- **Actions used** table.
+- Separate Topics, Sentiment, and Widgets pages.
+
+### 5.13 Tests
+
+- Table: name, status, results, last run.
+- **Create a test**: scenario, success criterion, expected actions, run count, max turns.
+- Results: pass rate, transcripts, action traces.
+
+### 5.14 Contacts
+
+**Links:** [Dashboard contacts](/dashboard/WORKSPACE/chatbot/AGENT/contacts) · [Contacts docs](https://www.chatbase.co/docs/user-guides/chatbot/contacts/contacts-overview) · [Full user/contact reference](#15-users-and-contacts)
+
+- Table: Name, Email, External ID, Phone, custom attributes.
+- **Manage attributes**, **Import**, **Add contact**, **Columns**.
+- Pagination and row selection.
+
+### 5.15 Channels
+
+- Card grid with **Manage** (configured) or **Setup** (not configured).
+- Locked cards read **Upgrade to enable**.
+- Web, messaging, helpdesk, voice, SDK, and plugin surfaces in one place.
+
+### 5.16 Integrations
+
+- Connection cards with one-click authorize.
+- Distinguishes channel integrations from action integrations.
+- Shows plan gating and contact-sales options.
+
+### 5.17 Outbound
+
+- Campaign list.
+- Three-step explainer: audience → WhatsApp template → send and track.
+- Delivery funnel and reply handling.
+
+### 5.18 Helpdesk inbox
+
+**Links:** [Helpdesk overview](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/help-desk-overview) · [Product page](https://www.chatbase.co/features/helpdesk) · [Operations deep dive](#18-helpdesk-operations-deep-dive)
+
+- Full-screen app with its own layout.
+- Views: My inbox, Mentions, All, Unassigned, Solved, Conversations.
+- **New ticket**, search, saved views, agent switcher.
+- Empty state: **Enable Helpdesk**.
+- Ticket view: transcript, AI summary, status, priority, tags, assignment, macros, CSAT.
+
+### 5.19 Agent Settings
+
+**Links:** [Dashboard settings](/dashboard/WORKSPACE/chatbot/AGENT/settings/general) · [Docs](https://www.chatbase.co/docs/user-guides/chatbot/settings)
+
+| Page | Contents |
+| --- | --- |
+| General | Agent ID (copyable), storage size, editable name, per-agent monthly credit cap, delete-conversations and delete-agent danger zone |
+| Email (`/settings/emails`) | Auto-reply toggle, generated inbound address, forwarding setup, domain authentication for outbound |
+| Helpdesk | Enable CTA plus a 13-page configuration sub-nav (see §11.7) |
+| Custom fields (`/settings/custom-fields`) | Built-in `Subject` and `Description` fields plus user-defined fields with types |
+| Custom domains | `chat.yourdomain.com` for embed script, iframe, and agent link |
+| Webhooks | POST events and Helpdesk trigger notifications to your endpoints (paid) |
+| Notifications | Daily-leads email toggle and daily-conversations email toggle |
+
+### 5.20 Workspace settings
+
+**Links:** [Dashboard workspace](/dashboard/WORKSPACE/settings/general) · [Workspace settings docs](https://www.chatbase.co/docs/user-guides/workspace/settings) · [Workspaces and roles](#14-workspaces)
+
+**Usage**
+
+- Date range and timezone.
+- Two counters: **plan credits used** (e.g. `0 / 50` on Free) and **agents used** (e.g. `1 / 1`).
+- Next credit reset date.
+- Usage alert: email when credits reach a percentage, with a recipient list.
+- Usage history chart and credits-per-agent breakdown.
+
+**General**
+
+- Workspace name and URL slug.
+- Connected apps.
+- Delete workspace.
+
+**Members**
+
+- Member table: user, member since, role.
+- **Invite members**.
+- Built-in roles and permissions:
+  - **Owner** — everything, full access (billing and team management included).
+  - **Member** — full access to missions, helpdesk tickets, campaigns, webhooks, sources, leads, integrations, contacts, chat logs, analytics, agents, actions, API keys; view billing; manage helpdesk macros, views, and tags; view members.
+  - **Support Associate** — helpdesk tickets full access, chat logs view, helpdesk personal views manage.
+  - **Viewer** — everything read-only.
+- Custom roles are Enterprise-only.
+- Seat policy: 2 on Hobby, unlimited on Basic and above.
+
+**Plans**
+
+- Monthly/yearly toggle.
+- Hobby, Basic, Business, Enterprise comparison.
+- Add-ons: auto-recharge, branding removal, extra agents, extra storage.
+
+**Billing**
+
+- Billing email and tax ID (type + ID).
+- Payment methods table: brand, last 4, expiry.
+- Invoice history: number, created, amount, status.
+
+**API keys**
+
+- Create and revoke keys.
+- CLI sessions: paired devices, revoke to sign out.
+- API access requires Basic or above.
+
+**Audit logs (Enterprise)**
+
+- Security-relevant events across the workspace.
+- Available alongside SSO, custom roles, and agent-level permissions.
+
+**AI tools**
+
+- MCP endpoint: `https://mcp.chatbase.co/api/mcp`.
+- One-click installs for Claude, ChatGPT, Perplexity, Grok, Claude Code, Codex, Cursor, VS Code, Gemini CLI, GitHub Copilot CLI, opencode, Windsurf, Goose, Zed, Vercel, Amp, Cline, Kilo Code, Hermes, OpenClaw, LM Studio, and others.
+
+### 5.21 Backstage
+
+- Conversational operations center.
+- Suggested prompts for audits and credit questions.
+- Connect to Slack or iMessage.
+- Drafts and approvals for agent changes.
+
+---
+
+## 6. Plans and limits
+
+| | Hobby | Basic | Business | Enterprise |
+| --- | --- | --- | --- | --- |
+| Price (monthly) | $40 | $150 | $500 | Custom |
+| Price (yearly, 20% off) | $32 | $120 | $400 | Custom |
+| Message credits | 700 | 4,000 | 15,000 | Custom |
+| Test credits | 200 | 500 | 1,000 | Custom |
+| Agents | 1 | 1 | 1 | Custom |
+| Actions per agent | 5 | 8 | 12 | Custom |
+| Procedures per agent | 2 | 4 | 6 | Custom |
+| Training size | 40 MB | 40 MB | 40 MB | Custom |
+| Members | 2 | Unlimited | Unlimited | Unlimited |
+| Voice | — | ✓ | ✓ | ✓ |
+| Helpdesk | — | ✓ | ✓ | ✓ |
+| API / MCP | — | ✓ | ✓ | ✓ |
+| Widgets | — | ✓ | ✓ | ✓ |
+| Advanced analytics | — | — | ✓ | ✓ |
+| SSO / audit logs / HIPAA | — | — | — | ✓ |
+
+**Trial credit caps:** 500 on a Hobby trial, 1,500 on Basic, 2,500 on Business.
+
+**Yearly billing** saves 20% across self-serve plans. Pricing and plan packaging change over time; verify on the [pricing page](https://www.chatbase.co/pricing).
+
+**Add-ons**
+
+- Auto-recharge credits
+- Remove "Powered by Chatbase" — $99/month
+- Extra agents — $25/agent/month
+- Extra storage — $25 per 10 MB/month
+
+**Credit consumption**
+
+- One credit per AI-generated response.
+- Voice consumes roughly 6 credits per minute plus model usage.
+- Initial/greeting messages are not charged.
+
+---
+
+## 7. Security and compliance
+
+- SOC 2 Type II
+- GDPR compliant
+- HIPAA on Enterprise with a BAA and zero data retention
+- Encryption in transit and at rest
+- Customer data is not used to train models
+- SSO, audit logs, custom roles
+- Ethical walls and cross-matter isolation
+- Data residency and sub-processor details in the Trust Center
+
+---
+
+## 8. Key product flows
+
+### 8.1 First agent in ten minutes
+
+1. Create agent.
+2. Add a website or help center as a Data Source.
+3. Write or pick base instructions.
+4. Test in Playground.
+5. Enable Chat Bubble and copy the embed script.
+6. Publish.
+
+### 8.2 Order return
+
+1. Customer asks to return an item.
+2. Agent follows the return Procedure.
+3. Calls Shopify `lookup_order`.
+4. Checks the return window.
+5. Calls the return/exchange action.
+6. Sends a return label as a Widget.
+7. Escalates only if eligibility fails.
+
+### 8.3 Human handoff
+
+1. Agent detects frustration or an out-of-scope request.
+2. Calls Escalation or live-chat action.
+3. Ticket is created with transcript and AI summary.
+4. Human replies in the Helpdesk inbox.
+5. Conversation closes; CSAT is sent.
+
+### 8.4 Continuous improvement
+
+1. Analytics shows a rising topic and a thumbs-down cluster.
+2. Suggestions flags a missing article.
+3. Add the source or edit the Procedure.
+4. Re-run Tests; compare pass rate.
+5. Publish.
+
+---
+
+## 9. Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Agent | The configured AI assistant (formerly "chatbot") |
+| Workspace | The account container: members, billing, agents |
+| Data Source | Any content the agent is trained on |
+| Action | A tool the agent can call |
+| Procedure | A deterministic multi-step workflow |
+| Widget | Interactive UI rendered inside a conversation |
+| Channel | A surface where the agent is deployed |
+| Resolution rate | Share of ended conversations resolved without escalation |
+| Escalation | Handoff to a human via ticket or live chat |
+| Mission | Goal-driven autonomous follow-up sequence |
+| Run | One mission working with one contact or company |
+| Signal | An event that starts or advances a mission run |
+| Outcome | The success condition for a mission |
+| Backstage | Conversational ops layer over the agent's data |
+| Test credit | Credit used by simulated test conversations |
+
+---
+
+## 10. Notes on positioning
+
+- Chatbase avoids "chatbot" framing; it positions as **conversational agents for CX**.
+- The differentiator is the combination of **knowledge grounding + real actions + clean handoff** on one platform.
+- The built-in Helpdesk means teams do not have to migrate off Zendesk or Intercom.
+- Backstage and Missions push the product from reactive support into proactive, self-improving operations.
+- Pricing is credit-based, with unlimited seats from Basic upward — a deliberate contrast with per-seat helpdesk pricing.
+
+---
+
+## 11. Deep dive: configuration controls
+
+These are the controls observed inside a live agent workspace, screen by screen.
+
+### 11.1 Channel tabs (Playground)
+
+Selecting a channel (e.g. Chat Bubble) opens four tabs:
+
+| Tab | Purpose |
+| --- | --- |
+| Overview | Model, data-source summary, instructions, visibility |
+| Display | Widget appearance, content, capabilities, localization, A/B |
+| Voice | Voice-mode on/off and voice settings for this channel |
+| Actions | Which actions are allowed to run on this channel |
+
+The header also holds **Chat as user**, **Share preview**, **Preview**, and a **Deploy** dropdown.
+
+### 11.2 Overview tab
+
+- **Model** card: model picker (`Auto` on Free), locked advanced models, attachments upsell.
+- **Data Sources** card: sync status (`Synced`), storage used (`47 KB`), plan allowance (`1 MB`), link count.
+- **Instructions**: global editor with a **Sync with global instructions** switch. Turning it off enables a channel-specific prompt.
+- **Visibility**: disabling hides the channel and stops all message routing.
+- Appearance and branding shortcuts.
+
+### 11.3 Display tab
+
+Seven accordions:
+
+**Content**
+
+| Field | Notes |
+| --- | --- |
+| Agent picture | JPG, PNG, SVG up to 1 MB |
+| Border around profile picture | Toggle |
+| Display name | Shown in the widget header |
+| Initial message | One message per line |
+| Use different message for mobile | Toggle |
+| Auto show initial messages pop-ups after N secs | Numeric, default 3s |
+| Show auto pop-up on mobile | Toggle |
+| Use different duration for mobile | Toggle |
+| Message placeholder | Default `Message...` |
+| Dismissable notice | 200 characters |
+| Consent disclaimer | 1,000 characters; blocks chat until accepted; links to privacy/terms |
+| Consent button text | Defaults to "Accept and Start" |
+| Footer | 200 characters |
+| Suggested messages | Add multiple; keep-showing toggle |
+
+**Capabilities**
+
+- Agent chat bubble
+- Attachments (paid; blocked on Free)
+- Voice-to-text dictation
+- Copy message
+- Collect user feedback
+- Embed video links
+- Delete conversations
+
+**Style**
+
+- Theme: Light, Dark, Tinted grayscale
+- Accent color
+- Use accent color for header
+- Use accent color for send icon
+- Header icon color
+- Border radius (four corner controls)
+
+**Typography**
+
+- Font family (default Inter)
+- Font size (default 14px)
+
+**Floating bubble**
+
+- Position: Left / Right
+- Chat Bubble icon style
+- Chat Bubble button color
+- Show text in the Chat Bubble
+
+**Localization**
+
+- Language source: visitor's browser
+- Default language (English)
+- Add language list
+
+**A/B testing**
+
+- Show to a percentage of visitors
+
+### 11.4 Deploy
+
+The **Deploy** dropdown offers four targets:
+
+| Target | Description |
+| --- | --- |
+| Website widget | Floating Chat Bubble via script tag |
+| Website iframe | Inline element on any page |
+| Shopify | Chat Bubble on a Shopify storefront |
+| WordPress | Official plugin |
+
+The deploy drawer contains:
+
+- **Send instructions via email**
+- **Copy prompt**
+- **Specific domains** allowlist (one per line)
+- **Block direct access to the iframe link**
+- **Widget setup** snippet
+- **Identity verification** with a secret key and server/client JWT example
+
+Embed snippet shape:
+
+```html
+<script>
+  (function () {
+    if (!window.chatbase || window.chatbase("getState") !== "initialized") {
+      window.chatbase = (...arguments) => {
+        if (!window.chatbase.q) { window.chatbase.q = []; }
+        window.chatbase.q.push(arguments);
+      };
+      window.chatbase = new Proxy(window.chatbase, {
+        get(target, prop) {
+          if (prop === "q") { return target.q; }
+          return (...args) => target(prop, ...args);
+        },
+      });
+    }
+    const onLoad = function () {
+      const script = document.createElement("script");
+      script.src = "https://www.chatbase.co/embed.min.js";
+      script.id = "<AGENT_ID>";
+      script.domain = "www.chatbase.co";
+      document.body.appendChild(script);
+    };
+    if (document.readyState === "complete") { onLoad(); }
+    else { window.addEventListener("load", onLoad); }
+  })();
+</script>
+```
+
+Identity verification example (server):
+
+```js
+const jwt = require("jsonwebtoken");
+const secret = process.env.CHATBOT_IDENTITY_SECRET;
+
+const user = await getSignedInUser();
+const token = jwt.sign(
+  {
+    user_id: user.id,
+    email: user.email,
+    stripe_accounts: user.stripe_accounts,
+  },
+  secret,
+  { expiresIn: "1h" }
+);
+
+// client
+const token = await getUserToken();
+window.chatbase("identify", { token });
+```
+
+### 11.5 Channel Voice tab
+
+When voice mode is off:
+
+> "Voice mode is off. Turn it on to configure the agent's voice, transcription, and call settings."
+
+When enabled, the global Voice settings apply: mode, model, transcriber, voice, messages, session behavior, visualization, recordings, and limits.
+
+### 11.6 Channel Actions tab
+
+Lists the actions enabled for that channel, with a link to the agent-level Actions page. Empty state:
+
+> "No Actions enabled. Enable Actions for this agent to control which ones run inside the chat bubble."
+
+### 11.7 Helpdesk settings pages
+
+The Helpdesk settings tab opens a 13-page configuration sub-nav. Each page explains its own three-step setup and is gated behind **Enable**.
+
+| Page | What it configures |
+| --- | --- |
+| Email | Connect a support inbox; conversations escalated from any channel become tickets |
+| Members | Add team members, set availability |
+| Teams & assignment | Assignment rules so tickets route to the right agent or team |
+| Scheduling | Shifts with working days, hours, timezones; auto availability |
+| Ticket reuse | Reuse and link existing tickets |
+| Triggers | Ordered rules on create/update: set status, assign, add internal note |
+| Automations | Ordered rules for tickets that wait |
+| Ticket statuses | Custom labels and colors per pipeline stage |
+| Tags | Create, apply, filter, archive tags |
+| Translation | Detect language; one-click translate for human agents |
+| AI draft replies | One-click suggested reply generated from agent + ticket, inserted into composer |
+| Macros | Saved replies inserted into the composer |
+| CSAT surveys | Post-close email survey; rating plus comment; results in analytics and on the ticket |
+
+### 11.8 Widget builder
+
+Opening **Create Widget** launches a full-screen builder:
+
+| Area | Details |
+| --- | --- |
+| Tabs | AI Builder, Code, Functions, States |
+| Templates | Pricing table, Order tracker, Product card |
+| Prompt | "Describe a Widget..." |
+| Create | Disabled until a template or prompt is provided |
+| Preview surface | Dropdown, e.g. Chat Bubble |
+| Preview theme | Light/dark toggle |
+| Header actions | Back, name field, Create, overflow menu |
+
+**States** implies widget-level state management; **Functions** implies client-side handlers; **Code** implies direct component editing.
+
+### 11.9 Actions catalog
+
+Grouped catalog with concrete sub-actions:
+
+| Group | Sub-actions |
+| --- | --- |
+| Escalations | Create ticket |
+| Custom actions | Call API, Run client-side code, Call API + show Widget, Show Widget |
+| Collect leads | Collect leads |
+| Collect data | Collect data |
+| Stripe | Retrieve/display invoices, retrieve/display subscriptions, change customer information, manage subscriptions |
+| Shopify | Retrieve/display products, update cart, create order, create exchange, create return/exchange, get cart, retrieve/display orders, update customer profile, update billing address, check account and send activation email, tag an order |
+| Custom form | Form |
+| Suggested messages | Suggested messages |
+| Zendesk Messaging | Live chat |
+| Transfer to phone | Transfer to phone number |
+| Sunshine | Live chat |
+| Freshchat | Live chat |
+| Salesforce | Live chat |
+| Chatbase live chat | Live chat |
+| Slack | Send messages |
+| Cal | Retrieve and book slots |
+| Calendly | Retrieve and book slots |
+| Web search | Web search |
+| Custom button | Custom button |
+
+Selecting a card opens a configuration dialog. On a gated plan it shows a preview plus **Start free trial to use**. On enabled plans the dialog holds the action name, description, **When to use** instructions, channel scope, data collection fields, and an enable toggle.
+
+### 11.10 Data Sources controls
+
+- Add cards: **Add files**, **Add website**, **Add text snippet**, **Add Q&A's**, **Add Notion pages**, **Add tickets** (paid), **Add Zendesk macros** (paid).
+- List toolbar: search, type filter (`All sources`), sort (`Newest`), **Bulk select**.
+- Storage meter: `47 KB / 1 MB`, with an upgrade hint when near the cap.
+- Source rows: name/URL, created date, link count, `New`, **Crawl links**, overflow menu.
+- Footer: sources per page, page navigation.
+- Header: last-synced timestamp.
+- Suggestions page: severity filter, "Most critical" sort, empty-state explanation.
+
+### 11.11 Instructions controls
+
+- Preset dropdown: Customer support agent, Sales agent, Custom prompt, General.
+- **General** editor with role, language, and formatting sections.
+- **Guardrails** editor for prohibitions and scope limits.
+- **Model configuration** panel: model dropdown and temperature (Reserved ↔ Creative).
+- **Compare** button for side-by-side testing.
+- Publish bar: change count plus Publish dropdown.
+
+### 11.12 Guardrails controls
+
+**Auto protection**
+
+- Rate limit: limit to N messages every N seconds, plus custom message shown when hit.
+- Spam detection: runs after messages 2, 4, 8, and 16; editable definition of spam.
+
+**Blocklists**
+
+- Country and custom blocklists.
+
+### 11.13 Analytics controls
+
+**Chats**
+
+- Date range with previous-period comparison.
+- KPI cards: total conversations, total messages, thumbs up, thumbs down.
+- Secondary metrics: DAU, WAU, stickiness.
+- Breakdowns: chats by country, chats by channel.
+- **Actions used** table.
+- Link to view the matching conversations.
+
+**Topics**
+
+- Export data.
+- Total topics.
+- Graph or treemap view.
+- Show by number of chats or topic distribution.
+- Manage topics.
+
+**Sentiment**
+
+- Four buckets: Positive, Negative, Neutral, Unspecified.
+- Period comparison and drill-down into conversations by sentiment.
+
+**Widgets**
+
+- Widget appearances.
+- Widgets and tracked elements.
+- Period selector.
+
+### 11.14 Activity tables
+
+| Page | Columns / controls |
+| --- | --- |
+| Conversations | List + transcript pane; Chat and Details tabs |
+| Leads | Email, Conversation, Submitted at; date range and filters |
+| Collected data | Action, Conversation, Submitted at; date range and filters |
+
+### 11.15 Contacts controls
+
+- **Manage attributes**: define custom attributes.
+- **Import**: CSV/XLSX bulk import.
+- **Add contact**: manual create.
+- Search, **Columns** chooser, sortable headers.
+- Row actions: Edit contact, Delete contact.
+- Pagination and per-page selector.
+
+### 11.16 Backstage controls
+
+- Greeting by name and **Auto mode**.
+- Suggested prompts:
+  - "Review and improve my agent's instructions"
+  - "How are my credits being used this month?"
+  - "Audit my agent's configuration for improvements"
+- **Connect Backstage to your iMessage or Slack**.
+- Outputs drafts and proposed changes for approval.
+
+### 11.17 Free-plan gating observed
+
+| Feature | Free-plan behavior |
+| --- | --- |
+| Actions | Catalog visible; any card opens an upsell |
+| Procedures | "The Free plan does not support Procedures" |
+| Tests | Create button and table disabled |
+| Widgets | Builder opens but Create is disabled |
+| Playground channel Actions | "No Actions enabled" |
+| API keys | Upsell to Basic/Business |
+| Webhooks | Upsell |
+| Helpdesk | Enable CTA, settings pages gated |
+| Outbound | Upgrade to unlock |
+| Voice | Off, paid plans only |
+| Advanced models | Locked behind free trial |
+| Attachments | Not available |
+| Media/agents | 1 agent, 50 credits on the observed Free workspace |
+
+---
+
+## 12. Implied data model
+
+If you were to rebuild this product, the dashboard implies the following core entities.
+
+```text
+Workspace
+├── Member (role: owner | member | support_associate | viewer)
+├── Subscription / Plan / Addon
+├── CreditLedger
+├── ApiKey
+├── CliSession
+├── Agent
+│   ├── Instruction (draft | published, version)
+│   ├── DataSource (website | file | text | qa | notion | ticket | macro)
+│   ├── Action (type, config, channels, when_to_use)
+│   ├── Procedure (steps, status)
+│   ├── Widget (definition, code, states, functions)
+│   ├── ChannelConfig (chat_bubble | help_page | center_stage | email | phone | whatsapp | ...)
+│   ├── Conversation
+│   │   └── Message (role, content, sources, action_calls, feedback)
+│   ├── Lead
+│   ├── CollectedDataEntry
+│   ├── Contact (attributes)
+│   ├── Test
+│   │   └── TestRun (transcript, grade, action_trace)
+│   ├── Campaign
+│   ├── Mission
+│   │   └── MissionRun (signal, step, approval, outcome)
+│   ├── Ticket
+│   │   ├── Message
+│   │   ├── Tag
+│   │   └── CSATResponse
+│   ├── Integration (provider, credentials, scopes)
+│   └── Webhook (url, events, secret)
+└── AuditLog
+```
+
+**Relationships that matter**
+
+- An agent has one **published** configuration and one **draft**; publishing snapshots a version.
+- Every channel reads the same sources and instructions but stores its own display and action scope.
+- A conversation is the join point for messages, leads, collected data, actions, and tickets.
+- A contact can have many conversations, campaign sends, and mission runs.
+- Credits are charged per AI response and aggregated at workspace, agent, and conversation level.
+
+---
+
+## 13. Build checklist (dashboard parity)
+
+A pragmatic order for recreating the experience:
+
+1. **Workspace shell** — switcher, sidebar, agent list, usage, settings.
+2. **Agent shell** — sidebar IA, draft/publish bar, change counter.
+3. **Build** — instructions editor, data sources list/upload, actions catalog, procedures, widgets, voice, guardrails.
+4. **Playground** — live preview, channel tabs, display settings, deploy drawer.
+5. **Activity** — conversation viewer, leads, collected data.
+6. **Analytics** — KPI cards, charts, topics, sentiment, widgets.
+7. **Helpdesk** — inbox, tickets, settings sub-nav, macros, CSAT.
+8. **Contacts & Outbound** — attributes, import, campaigns.
+9. **Workspace admin** — members/roles, plans, billing, usage alerts, API keys, AI tools.
+10. **Backstage** — conversational ops over conversations and configuration.
+
+---
+
+## 14. Workspaces
+
+**Links:** [Docs: Manage workspaces](https://www.chatbase.co/docs/user-guides/workspace/manage) · [Docs: Workspace settings](https://www.chatbase.co/docs/user-guides/workspace/settings) · [Dashboard workspace](https://www.chatbase.co/dashboard)
+
+### 14.1 What a workspace is
+
+A workspace groups AI agents, billing, and team members. Each workspace has its own agents, plan, credits, billing details, and members — none of which are shared with another workspace.
+
+Agencies and larger teams use separate workspaces to keep clients, brands, or environments apart.
+
+### 14.2 One user, many workspaces
+
+- A single user account can belong to several workspaces and switch between them from the sidebar/workspace menu.
+- Each workspace has its own plan. Upgrading one workspace does not upgrade another.
+- Subscriptions, credits, and limits belong to the workspace, not the user.
+- Agents stay inside their workspace. Duplicating copies an agent within the same workspace.
+
+### 14.3 Creating or joining a workspace
+
+1. Open the workspace menu (avatar / workspace switcher).
+2. Choose **Create or join workspace**.
+3. Enter a **Workspace name** and a unique **Workspace URL** slug.
+4. Create the first AI agent.
+
+You can also join an existing workspace through an invitation. Invite links expire after 24 hours.
+
+### 14.4 Workspace settings
+
+| Page | What it controls | Link |
+| --- | --- | --- |
+| General | Workspace name, URL slug, connected apps, delete workspace | [Docs](https://www.chatbase.co/docs/user-guides/workspace/settings) |
+| Members | Members, invitations, roles | [Docs](https://www.chatbase.co/docs/user-guides/workspace/settings#members) |
+| Plans | Plan, billing cycle, add-ons, free trials | [Pricing](https://www.chatbase.co/pricing) |
+| Billing | Billing email, tax ID, payment methods, invoices | [Docs](https://www.chatbase.co/docs/user-guides/workspace/settings) |
+| API keys | API keys and CLI sessions | [Docs](https://www.chatbase.co/docs/api-reference/v2/authentication) |
+| Audit logs | Security-relevant events (Enterprise) | [Docs](https://www.chatbase.co/docs/user-guides/workspace/settings) |
+| AI tools | MCP URL and one-click AI client installs | [MCP docs](https://www.chatbase.co/docs/developer-guides/mcp) |
+
+### 14.5 Deleting a workspace
+
+Available in **General → Danger zone**. You must type the workspace name to confirm.
+
+Deleting a workspace:
+
+- Deletes every agent in it, with conversations, contacts, and sources.
+- Cancels all subscriptions immediately, with no refund.
+- Permanently deletes the workspace; there is no restore.
+- Workspaces created through Vercel or Shopify must be removed from those platforms instead.
+
+### 14.6 Organizing agents
+
+- **Groups:** On the Agents page, use the three-dot menu → **Move to group**. Create or pick a group, then save. Ungrouped agents appear under **Ungrouped**.
+- Groups are personal and saved in the browser; they do not change what other members see.
+- Rename a group with the pencil icon; collapse/expand with the arrow.
+- Remove an agent from a group by clearing the name in **Move to group**.
+
+### 14.7 Duplicating an agent
+
+Three-dot menu → **Duplicate Agent**. Most settings are copied, but these are **not**:
+
+| Not copied | Reason |
+| --- | --- |
+| Deployment integrations (WhatsApp, Zendesk, Instagram, Email channel) | Each connection belongs to a single agent |
+| Slack, Shopify, and Linear integrations | One connection per agent/workspace |
+| Shopify Actions (cart, products, orders, exchanges, returns) | A Shopify store cannot connect to multiple agents at once |
+| Slack Notify Action | A Slack workspace cannot connect to multiple agents at once |
+| Notion sources | A Notion workspace cannot connect to multiple accounts |
+
+A duplicate counts toward the plan's agent limit, so a free slot is required.
+
+### 14.8 Moving agents between workspaces
+
+- No self-serve move between your own workspaces.
+- **Remix links** let Agency workspaces (Experts Program) copy an agent into a client's workspace.
+- Otherwise, contact support to move an agent.
+
+### 14.9 Deleting an agent
+
+You must type `I understand` to confirm. Deleting an agent also deletes:
+
+- Conversations, contacts, and contact custom attributes
+- Helpdesk tickets and messages
+- Sources, Actions, Procedures, and webhooks
+- Tests and test runs
+- Backstage sessions and schedules
+- WhatsApp and phone (SIP) number connections
+
+The agent slot is freed immediately. Past credit use remains on the Usage page under **Deleted agents**. There is no restore.
+
+---
+
+## 15. Users and contacts
+
+There are two different things called "users" in Chatbase. Keep them separate.
+
+| Term | Meaning | Where managed |
+| --- | --- | --- |
+| **Workspace user / member** | A teammate who signs in to the dashboard | Workspace → Members |
+| **End-user / contact** | A customer of yours, identified inside an agent | Agent → Contacts |
+
+**Links:** [Contacts overview](https://www.chatbase.co/docs/user-guides/chatbot/contacts/contacts-overview) · [Upload contacts](https://www.chatbase.co/docs/user-guides/chatbot/contacts/uploading-contacts) · [Identity verification](https://www.chatbase.co/docs/developer-guides/website-integration/identity-verification) · [User Conversations API](https://www.chatbase.co/docs/api-reference/v2/user-conversations)
+
+### 15.1 What a contact is
+
+Contacts are records of known, signed-in users stored on an agent:
+
+- External ID
+- Name
+- Email
+- Phone number
+- Stripe accounts
+- Custom attributes
+
+Contacts power personalized and secure Actions, such as looking up the right customer's Stripe subscription or Shopify order.
+
+**Important properties**
+
+- Contacts belong to **one agent**, not the workspace.
+- **External ID is unique per agent.** The same person on two agents is two separate contacts.
+- Contacts are available on **Basic and above**.
+
+### 15.2 How identification works
+
+1. **Create contacts** — through the dashboard, bulk import, the Contacts API, or automatically via identity verification.
+2. **Verify identity** — when a signed-in user opens the widget, send a signed JWT.
+3. **Personalize** — Actions read stored fields as `{contact.*}` variables. Metadata sent at identify time is added to the agent's hidden context (up to 1,000 characters).
+
+The `user_id` in the JWT must match the contact's `external_id` for stored data to be accessible.
+
+### 15.3 What the agent sees
+
+| Data | Used by | How |
+| --- | --- | --- |
+| Metadata sent with `identify` (e.g. name, plan) | The agent's replies | Hidden context, up to 1,000 characters |
+| Stored contact fields (name, email, phone, attributes, Stripe accounts) | Actions | Read as `{contact.*}` variables |
+
+Stored contact fields are **not** injected into the prompt.
+
+### 15.4 What creates or updates a contact
+
+- Identity verification (recommended)
+- Contacts API
+- CSV/XLSX import
+- Manual **Add contact**
+- WhatsApp messages matched by phone number
+
+### 15.5 Bulk import
+
+| Limit | Value |
+| --- | --- |
+| File types | `.csv`, `.xlsx` |
+| Max file size | 5 MB |
+| Max rows per upload | 1,000 |
+| Excel sheets | First sheet only |
+| Encoding | UTF-8 |
+| Required field | External ID |
+
+Flow:
+
+1. **Upload file** (or download the CSV template).
+2. **Map columns** — auto-matched by header; adjust with dropdowns. External ID is required.
+3. **Review** — paginated preview, duplicate detection by External ID.
+4. **Confirm** — creates new contacts and updates existing ones.
+
+Value formats:
+
+| Type | Format |
+| --- | --- |
+| Phone | Country code, e.g. `+15555555555`, stored as typed |
+| Boolean | `true` / `1` / `yes`, or `false` / `0` / `no` |
+| Number | Numeric value |
+| Date | `YYYY-MM-DD` |
+
+### 15.6 Managing contacts
+
+- **Manage attributes** — define custom attributes and types.
+- **Add contact** — create a single record.
+- **Edit / Delete** from the row menu.
+- **Columns** — choose visible fields.
+- Search and sort; pagination.
+- Contacts can also be created by the Contacts API.
+
+Deleting a contact does **not** delete their conversations. Use the API endpoint to delete all conversations for a user as well.
+
+### 15.7 Users in the API
+
+- Conversations can be associated with a `userId` when chatting through the API.
+- Conversation statuses: `ongoing`, `ended`, `taken_over`.
+- List a user's conversations: `GET /api/v2/agents/{agentId}/users/{userId}/conversations`.
+- Delete all conversations for a user: `DELETE /api/v2/agents/{agentId}/users/{userId}/conversations`.
+- Search across every source (widget, WhatsApp, API) with conversation search filtered by `userId`.
+
+### 15.8 Consent and opt-outs
+
+- WhatsApp requires recipient opt-in under Meta policy.
+- Chatbase does not manage WhatsApp opt-outs for campaigns — keep opted-out contacts out of audiences.
+- Missions maintain per-contact consent and let you pause missions for a person or company.
+
+---
+
+## 16. Roles and permissions
+
+**Links:** [Docs: Members and roles](https://www.chatbase.co/docs/user-guides/workspace/manage#roles-and-permissions) · [Docs: Workspace settings](https://www.chatbase.co/docs/user-guides/workspace/settings#members) · [Enterprise](https://www.chatbase.co/enterprise)
+
+### 16.1 Default roles
+
+Every workspace has four default roles.
+
+| Role | What they can do |
+| --- | --- |
+| **Owner** | Change billing, plan, workspace name; delete the workspace; manage all agents. Multiple owners allowed. |
+| **Member** | Manage agents: train, view data, delete. Cannot add members or edit billing. |
+| **Viewer** | Read-only access to resources and analytics. Can still test in Playground and Compare. |
+| **Support Associate** | Helpdesk only; can edit anything inside it. Available on Basic and above. |
+
+### 16.2 Primary owner
+
+- One Owner is the **primary owner**, marked with a crown.
+- The primary owner cannot be removed or have their role changed.
+- To transfer ownership, the primary owner leaves the workspace and selects another member as primary owner.
+- If the primary owner deletes their account, ownership passes to another Owner automatically.
+
+### 16.3 Permission matrix observed in the dashboard
+
+| Area | Owner | Member | Support Associate | Viewer |
+| --- | --- | --- | --- | --- |
+| Agents | Full | Full | — | View |
+| Actions | Full | Full | — | View |
+| Sources | Full | Full | — | View |
+| Analytics | Full | Full | — | View |
+| Chat logs | Full | Full | View | View |
+| Leads | Full | Full | — | View |
+| Contacts | Full | Full | — | View |
+| Integrations | Full | Full | — | View |
+| Campaigns | Full | Full | — | View |
+| Missions | Full | Full | — | View |
+| Webhooks | Full | Full | — | View |
+| API keys | Full | Full | — | View |
+| Helpdesk tickets | Full | Full | Full | View |
+| Helpdesk macros | Manage | Manage | — | View |
+| Helpdesk views | Manage | Manage | Manage | View |
+| Helpdesk tags | Manage | Manage | — | View |
+| Billing | Full | View | — | View |
+| Members | Full | View | — | View |
+
+### 16.4 Seats
+
+| Plan | Seats (members + pending invites) |
+| --- | --- |
+| Hobby | 2 |
+| Basic | Unlimited |
+| Business | Unlimited |
+| Enterprise | Unlimited |
+| Agency | 10 |
+| Shopify Hobby / Basic / Business | 2 / 3 / 5 |
+
+Basic and above include unlimited members with no seat fees.
+
+### 16.5 Invitations
+
+- Invite by email and pick a role per invitee.
+- Default scope: **Entire workspace**, including agents created later.
+- Invitations expire after 24 hours; resend or revoke from Members.
+- Limiting access to specific agents is **Enterprise only** (agent-level permissions).
+- Some legacy plans use an **Extra team member** add-on; removing members does not automatically reduce paid slots.
+
+### 16.6 Custom roles (Enterprise)
+
+Custom roles are configured by Chatbase, not created self-serve. Permission areas include:
+
+- Agents: view, create, edit, delete
+- Sources
+- Conversations: view, delete, export
+- Contacts
+- Integrations
+- Billing: view or manage
+- Subscription
+- Members: view or manage
+- Webhooks
+- Workspace settings
+- API keys
+- Actions
+- Analytics
+- Leads
+
+On other plans the roles card shows **Unlock Custom Roles**.
+
+### 16.7 Audit logs
+
+Enterprise workspaces get audit logs for security-relevant events, alongside SSO, custom roles, and agent-level permissions.
+
+---
+
+## 17. Authentication and account security
+
+**Links:** [2FA docs](https://www.chatbase.co/docs/user-guides/workspace/two-factor-auth) · [SSO docs](https://www.chatbase.co/docs/user-guides/workspace/sso) · [HIPAA docs](https://www.chatbase.co/docs/user-guides/workspace/hipaa-compliance) · [Security](https://www.chatbase.co/security)
+
+### 17.1 Sign-in methods
+
+- Email and password
+- Google
+- SAML 2.0 single sign-on (Enterprise)
+
+### 17.2 Two-factor authentication
+
+| Item | Detail |
+| --- | --- |
+| Scope | Per user, across every workspace they belong to |
+| Methods | Authenticator app (TOTP) only; no SMS or passkeys |
+| Applies to | Password and Google sign-in |
+| Recovery codes | 8 codes, 8 characters each |
+| Setup location | Avatar → Account settings → Two step verification |
+| Admin reset | Owners cannot reset another user's 2FA |
+
+### 17.3 SSO (Enterprise)
+
+- SAML 2.0: Okta, Microsoft Entra ID, Google Workspace, any SAML IdP.
+- Connected per workspace.
+- First sign-in auto-joins the workspace with the **Member** role.
+- Once the email domain is connected, password sign-in with that domain redirects to the IdP.
+- IdP-initiated sign-in uses the relay state `https://www.chatbase.co/auth/sso/idp`.
+- If the workspace leaves Enterprise, SSO stops working.
+
+### 17.4 API keys and CLI sessions
+
+- Create and revoke workspace API keys.
+- CLI devices are paired as sessions; revoking signs the device out immediately.
+- API access requires Basic or above.
+
+### 17.5 HIPAA (Enterprise)
+
+- Enabled per workspace, not per agent; put non-HIPAA agents in a separate workspace.
+- Requires a signed BAA.
+- Zero Data Retention is enabled automatically after the BAA.
+- Redacts the entire message content of conversations and leads, and removes user-identifiable data from internal logs.
+- Turns off voice recordings and daily lead/conversation emails for every agent in the workspace.
+- Some features are blocked when incompatible with HIPAA.
+
+### 17.6 Account settings (per user)
+
+Reached from the avatar at the bottom of the sidebar.
+
+- Profile details
+- Two-step verification (TOTP setup, recovery codes)
+- Connected apps and sign-in methods
+- Personal preferences
+
+Account settings are per user, not per workspace, and follow the user across every workspace they belong to.
+
+---
+
+## 18. Helpdesk operations deep dive
+
+**Links:** [Helpdesk overview](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/help-desk-overview) · [Ticket lifecycle](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/ticket-lifecycle) · [Takeover](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/takeover) · [Product page](https://www.chatbase.co/features/helpdesk)
+
+### 18.1 Ticket lifecycle
+
+1. The agent escalates a conversation or a human takes over.
+2. A ticket opens with the transcript, AI summary, contact details, and collected fields.
+3. The ticket moves through statuses: new, open/on you, on hold, solved, closed, or custom statuses.
+4. The team replies; the agent stays out of the thread unless configured.
+5. On close, a CSAT survey can be sent.
+
+### 18.2 Inbox
+
+| Feature | Detail | Docs |
+| --- | --- | --- |
+| Views | My inbox, Mentions, All, Unassigned, Solved, Conversations | [Saved views](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/saved-views) |
+| Filters | Full field/operator/value set | [Filters](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/filters) |
+| Export | Download the current view as CSV | [Export](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/exporting-tickets) |
+| Priority | Low → Urgent, sortable | [Priority](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/priority) |
+| Tags | Custom labels, filterable, archivable | [Tags](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/tags) |
+| Merge | Combine duplicate tickets | [Merging](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/merging-tickets) |
+| Child tickets | Split work to another team | [Child tickets](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/child-tickets) |
+| Ticket reuse | Keep new messages on an open ticket | [Ticket reuse](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/ticket-reuse) |
+
+### 18.3 Teams and assignment
+
+- **Teams** group agents so tickets route to the right people — [docs](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/teams).
+- **Assignment algorithm** sends tickets to the most available teammate, or allows manual pickup — [docs](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/assignment-algorithm).
+- **Scheduling** defines shifts and time off — [docs](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/scheduling).
+- **Attendance** tracks scheduled hours — [docs](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/attendance).
+- **Activity** shows each operator's day ticket by ticket — [docs](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/activity).
+- **Live status** shows what each operator is doing now — [docs](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/live-status).
+
+### 18.4 Triggers and automations
+
+| Feature | Behavior | Docs |
+| --- | --- | --- |
+| Triggers | Ordered rules on ticket create/update: set status, assign, add internal note | [Triggers](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/triggers) |
+| Automations | Hourly checks on waiting tickets: close, reassign, tag, notify | [Automations](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/automations) |
+
+### 18.5 Reply tooling
+
+| Feature | Detail | Docs |
+| --- | --- | --- |
+| AI draft replies | One-click suggested response from the agent + ticket, inserted into the composer | [AI drafts](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/ai-draft-replies) |
+| Macros | Saved replies inserted from the composer | [Macros](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/macros) |
+| Translation | Auto-detect and one-click translate | [Translation](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/translation) |
+| Slack threads | One thread per ticket; reply, note, assign, close from Slack | [Slack threads](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/slack-ticket-threads) |
+| Keyboard shortcuts | Triage without the mouse | [Shortcuts](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/keyboard-shortcuts) |
+
+### 18.6 Ticket data
+
+- **Custom fields** — define what the agent collects when it creates a ticket; view/edit on the ticket — [docs](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/custom-fields).
+- **Email settings** — addresses, display names, signatures, previews — [docs](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/email-settings).
+- **Shopify orders** — order history inside the ticket — [docs](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/integrations/shopify).
+- **Linear issues** — create issues from tickets — [docs](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/integrations/linear).
+
+### 18.7 CSAT
+
+- Email survey after a ticket closes.
+- Rating plus optional comment.
+- Results appear in Helpdesk analytics and on the ticket next to the requester — [docs](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/satisfaction-surveys).
+
+---
+
+## 19. Backstage deep dive
+
+**Links:** [Backstage docs](https://www.chatbase.co/docs/user-guides/chatbot/backstage) · [What it can do](https://www.chatbase.co/docs/user-guides/chatbot/backstage/what-backstage-can-do) · [Prompts](https://www.chatbase.co/docs/user-guides/chatbot/backstage/prompts-to-try) · [Approvals](https://www.chatbase.co/docs/user-guides/chatbot/backstage/approvals-and-auto-mode) · [Product page](https://www.chatbase.co/features/backstage)
+
+### 19.1 Capabilities
+
+- Analyze conversations, tickets, leads, and configuration.
+- Draft and apply changes to instructions, Procedures, Actions, and guardrails.
+- Build a Custom Action from API documentation without exposing API keys in chat.
+- Test a change before publishing.
+- Run scheduled audits and deliver reports.
+- Work from the dashboard, Slack, or iMessage.
+
+### 19.2 Approvals and auto mode
+
+- Default: every change waits for approval.
+- Auto mode lets certain changes apply without asking.
+- Changes can be tested before publishing.
+- Every change is attributable and reversible through versions.
+
+### 19.3 Scheduled audits
+
+- Cadence: daily, weekdays, or weekly.
+- Reports can be delivered to chosen destinations.
+- Audits cover configuration, knowledge, and conversation patterns.
+
+### 19.4 Limits
+
+- Daily message limits per plan.
+- Credits consumed for analysis.
+- Size limits.
+- HIPAA workspace behavior differs.
+
+### 19.5 Troubleshooting
+
+Common issues: daily limit reached, insufficient permissions, out of test credits, channels Backstage cannot change, Slack/iMessage connection problems.
+
+---
+
+## 20. Behavior, language, and content handling
+
+| Area | What it covers | Link |
+| --- | --- | --- |
+| Multilingual support | How the agent picks a reply language; instructions; widget, voice, and Helpdesk localization; 95+ languages | [Docs](https://www.chatbase.co/docs/user-guides/chatbot/behavior/multilingual-support) |
+| Tone and personality | Shaping voice via instructions; consistency across channels | [Docs](https://www.chatbase.co/docs/user-guides/chatbot/behavior/tone-and-personality) |
+| AI disclosure | Telling customers they are talking to an AI; initial messages, notices, email disclaimers; reaching a person | [Docs](https://www.chatbase.co/docs/user-guides/chatbot/behavior/ai-disclosure) |
+| Images and attachments | Which files the agent can read per channel; limits; what it can send back; credit impact | [Docs](https://www.chatbase.co/docs/user-guides/chatbot/behavior/images-and-attachments) |
+| Out of hours | 24/7 answering; routing handoffs by shifts and availability | [Docs](https://www.chatbase.co/docs/user-guides/chatbot/behavior/out-of-hours) |
+| Best practices | Better instructions, cleaner sources, right model, correcting answers | [Docs](https://www.chatbase.co/docs/user-guides/quick-start/best-practices) |
+| Models and credits | Model comparison by credit cost and workload | [Docs](https://www.chatbase.co/docs/user-guides/chatbot/models-comparison) |
+| Drafts and versions | Draft, publish, commit, restore, compare, export/import configuration | [Docs](https://www.chatbase.co/docs/user-guides/chatbot/versions) |
+
+**Settings that go live immediately (not part of a draft):**
+
+- Data Sources and training
+- Channel and app connections (WhatsApp, Messenger, Instagram, Slack, Zendesk)
+- Turning a channel on or off
+- Security settings (allowed domains, rate limits, blocked senders)
+- Uploaded images (logos, avatars, Widget images)
+- Voice pronunciation dictionary
+
+---
+
+## 21. Integrations directory
+
+**Links:** [All integrations](https://www.chatbase.co/integrations) · [Integrations docs](https://www.chatbase.co/docs/user-guides/integrations/integrations-overview)
+
+### 21.1 Website platforms
+
+| Platform | Docs |
+| --- | --- |
+| Webflow | [Setup](https://www.chatbase.co/docs/user-guides/integrations/webflow) |
+| WordPress | [Plugin](https://www.chatbase.co/docs/user-guides/integrations/wordpress) |
+| Wix | [Setup](https://www.chatbase.co/docs/user-guides/integrations/wix) |
+| Weebly | [Setup](https://www.chatbase.co/docs/user-guides/integrations/weebly) |
+| Framer | [Setup](https://www.chatbase.co/docs/user-guides/integrations/framer) |
+| Bubble | [Setup](https://www.chatbase.co/docs/user-guides/integrations/bubble) |
+| Vercel | [Marketplace install](https://www.chatbase.co/docs/user-guides/integrations/vercel) |
+
+### 21.2 Messaging channels
+
+| Channel | Docs |
+| --- | --- |
+| WhatsApp | [Connect](https://www.chatbase.co/docs/user-guides/integrations/whatsapp) |
+| WhatsApp Business app coexistence | [Share a number](https://www.chatbase.co/docs/user-guides/integrations/whatsapp-coexistence) |
+| WhatsApp templates | [Create and send](https://www.chatbase.co/docs/user-guides/integrations/whatsapp-templates) |
+| WhatsApp automations | [Event-driven templates](https://www.chatbase.co/docs/user-guides/integrations/whatsapp-automations) |
+| Facebook Messenger | [Connect](https://www.chatbase.co/docs/user-guides/integrations/messenger) |
+| Instagram DMs | [Connect](https://www.chatbase.co/docs/user-guides/integrations/instagram) |
+| Slack | [Connect](https://www.chatbase.co/docs/user-guides/integrations/slack) |
+| Email | [Connect](https://www.chatbase.co/docs/user-guides/integrations/email) |
+
+### 21.3 Voice
+
+| Provider | Docs |
+| --- | --- |
+| Twilio | [Connect](https://www.chatbase.co/docs/user-guides/integrations/twilio) |
+| SIP trunk | [Connect](https://www.chatbase.co/docs/user-guides/integrations/sip-trunk) |
+| 3CX | [Product integrations](https://www.chatbase.co/integrations) |
+| Genesys | [Product integrations](https://www.chatbase.co/integrations) |
+
+### 21.4 Commerce and billing
+
+| Tool | Docs |
+| --- | --- |
+| Shopify | [Connect](https://www.chatbase.co/docs/user-guides/integrations/shopify) |
+| Shopify Actions | [Orders, carts, returns](https://www.chatbase.co/docs/user-guides/chatbot/actions/shopify-actions) |
+| Stripe | [Connect](https://www.chatbase.co/docs/user-guides/integrations/stripe) |
+| Stripe Actions | [Billing in chat](https://www.chatbase.co/docs/user-guides/chatbot/actions/stripe-action) |
+
+### 21.5 Helpdesk and CRM
+
+| Tool | Docs |
+| --- | --- |
+| Zendesk | [Connect](https://www.chatbase.co/docs/user-guides/integrations/zendesk) |
+| Zendesk Messaging | [Connect](https://www.chatbase.co/docs/user-guides/integrations/zendesk-messaging) |
+| Sunshine Conversations | [Live handoff](https://www.chatbase.co/docs/user-guides/integrations/sunshine) |
+| Freshdesk | [Escalate](https://www.chatbase.co/docs/user-guides/integrations/freshdesk) |
+| Freshchat | [Live handoff](https://www.chatbase.co/docs/user-guides/integrations/freshchat) |
+| Gorgias | [Escalate](https://www.chatbase.co/docs/user-guides/integrations/gorgias) |
+| Zoho Desk | [Escalate](https://www.chatbase.co/docs/user-guides/integrations/zohodesk) |
+| Intercom | [Escalate](https://www.chatbase.co/docs/user-guides/integrations/intercom) |
+| HubSpot | [Escalate](https://www.chatbase.co/docs/user-guides/integrations/hubspot) |
+| Salesforce | [Cases](https://www.chatbase.co/docs/user-guides/integrations/salesforce) |
+| Help Scout | [Escalate](https://www.chatbase.co/docs/user-guides/integrations/helpscout) |
+| Odoo Helpdesk | [Escalate](https://www.chatbase.co/docs/user-guides/integrations/odoo) |
+| Linear | [Issues from tickets](https://www.chatbase.co/docs/user-guides/chatbot/help-desk/integrations/linear) |
+
+### 21.6 Automation
+
+| Tool | Docs |
+| --- | --- |
+| Zapier | [Connect](https://www.chatbase.co/docs/user-guides/integrations/zapier) |
+| viaSocket | [Connect](https://www.chatbase.co/docs/user-guides/integrations/viasocket) |
+| Webhooks | [Guide](https://www.chatbase.co/docs/developer-guides/webhooks) |
+| MCP | [Server](https://www.chatbase.co/docs/developer-guides/mcp) |
+
+### 21.7 Scheduling
+
+| Tool | Docs |
+| --- | --- |
+| Cal.com | [Action](https://www.chatbase.co/docs/user-guides/chatbot/actions/cal) |
+| Calendly | [Action](https://www.chatbase.co/docs/user-guides/chatbot/actions/calendly) |
+
+---
+
+## 22. Developer platform directory
+
+**Links:** [Developer overview](https://www.chatbase.co/docs/developer-guides/overview) · [API reference](https://www.chatbase.co/docs/api-reference) · [CLI](https://www.chatbase.co/docs/developer-guides/overview)
+
+### 22.1 Website integration
+
+| Feature | Docs |
+| --- | --- |
+| Website integration overview | [Overview](https://www.chatbase.co/docs/developer-guides/website-integration/overview) |
+| Chat Bubble installation | [Install](https://www.chatbase.co/docs/developer-guides/website-integration/chat-bubble) |
+| Iframe / mobile WebView | [Guide](https://www.chatbase.co/docs/developer-guides/website-integration/iframe) |
+| Identity verification (JWT) | [Guide](https://www.chatbase.co/docs/developer-guides/website-integration/identity-verification) |
+| UTM tracking | [Guide](https://www.chatbase.co/docs/developer-guides/website-integration/utm-tracking) |
+| Client-side Custom Actions | [Guide](https://www.chatbase.co/docs/developer-guides/website-integration/client-side-custom-actions) |
+| Client-side Custom Forms | [Guide](https://www.chatbase.co/docs/developer-guides/website-integration/client-side-custom-forms) |
+| Chat interface control | [Guide](https://www.chatbase.co/docs/developer-guides/website-integration/chat-interface-control) |
+| Event listeners | [Guide](https://www.chatbase.co/docs/developer-guides/website-integration/chatbot-event-listeners) |
+| Custom initial messages | [Guide](https://www.chatbase.co/docs/developer-guides/website-integration/custom-initial-messages) |
+| Floating initial messages | [Guide](https://www.chatbase.co/docs/developer-guides/website-integration/floating-initial-messages) |
+
+### 22.2 Widgets
+
+| Feature | Docs |
+| --- | --- |
+| Widgets overview | [Overview](https://www.chatbase.co/docs/developer-guides/widgets/overview) |
+| AI Widget Builder | [Guide](https://www.chatbase.co/docs/developer-guides/widgets/ai-widget-builder) |
+| Code editor | [Guide](https://www.chatbase.co/docs/developer-guides/widgets/code-editor) |
+| Functions | [Guide](https://www.chatbase.co/docs/developer-guides/widgets/functions) |
+| States | [Guide](https://www.chatbase.co/docs/developer-guides/widgets/states) |
+| File uploads | [Guide](https://www.chatbase.co/docs/developer-guides/widgets/file-uploads) |
+| Click tracking | [Guide](https://www.chatbase.co/docs/developer-guides/widgets/click-tracking) |
+| Layout components | [Guide](https://www.chatbase.co/docs/developer-guides/widgets/components/layout) |
+| Text components | [Guide](https://www.chatbase.co/docs/developer-guides/widgets/components/text) |
+| Media and visual components | [Guide](https://www.chatbase.co/docs/developer-guides/widgets/components/media) |
+| Form inputs | [Guide](https://www.chatbase.co/docs/developer-guides/widgets/components/form-inputs) |
+| Data display | [Guide](https://www.chatbase.co/docs/developer-guides/widgets/components/data-display) |
+| Interactive components | [Guide](https://www.chatbase.co/docs/developer-guides/widgets/components/interactive) |
+
+### 22.3 REST API v2
+
+| Area | Docs |
+| --- | --- |
+| Overview | [API v2](https://www.chatbase.co/docs/api-reference/v2/overview) |
+| Authentication | [Auth](https://www.chatbase.co/docs/api-reference/v2/authentication) |
+| Streaming (SSE) | [Streaming](https://www.chatbase.co/docs/api-reference/v2/streaming) |
+| Error handling | [Errors](https://www.chatbase.co/docs/api-reference/v2/error-handling) |
+| Pagination | [Pagination](https://www.chatbase.co/docs/api-reference/v2/pagination) |
+| Agents | [Agents](https://www.chatbase.co/docs/api-reference/v2/agents) |
+| User conversations | [Users](https://www.chatbase.co/docs/api-reference/v2/user-conversations) |
+| Conversation search | [Search](https://www.chatbase.co/docs/api-reference/v2/conversation-search) |
+| Sources | [Sources](https://www.chatbase.co/docs/api-reference/v2/sources) |
+| Actions | [Actions](https://www.chatbase.co/docs/api-reference/v2/actions) |
+| Procedures | [Procedures](https://www.chatbase.co/docs/api-reference/v2/procedures) |
+| Collected data | [Collected data](https://www.chatbase.co/docs/api-reference/v2/collected-data) |
+| Helpdesk | [Helpdesk](https://www.chatbase.co/docs/api-reference/v2/helpdesk) |
+| WhatsApp | [WhatsApp](https://www.chatbase.co/docs/api-reference/v2/whatsapp) |
+| Voice sessions | [Voice](https://www.chatbase.co/docs/api-reference/v2/voice) |
+| Client actions | [Client actions](https://www.chatbase.co/docs/api-reference/v2/client-actions) |
+| Health check | [Health](https://www.chatbase.co/docs/api-reference/v2/health/health-check) |
+
+### 22.4 Webhooks, MCP, and hosting
+
+| Feature | Docs |
+| --- | --- |
+| Webhooks | [Webhook guide](https://www.chatbase.co/docs/developer-guides/webhooks) |
+| HIPAA conversation webhook | [Guide](https://www.chatbase.co/docs/developer-guides/hipaa-webhooks) |
+| MCP server | [MCP](https://www.chatbase.co/docs/developer-guides/mcp) |
+| MCP events | [Events](https://www.chatbase.co/docs/developer-guides/mcp-events) |
+| Help Page proxy | [Proxy](https://www.chatbase.co/docs/developer-guides/help-page-proxy) |
+| Custom domains | [Domains](https://www.chatbase.co/docs/developer-guides/custom-domains) |
+| Docs MCP server | [Docs MCP](https://www.chatbase.co/docs/mcp) |
+
+---
+
+## 23. Public site and company pages
+
+| Page | Link |
+| --- | --- |
+| Home | [chatbase.co](https://www.chatbase.co/) |
+| Product overview | [Features](https://www.chatbase.co/features/product-overview) |
+| Widgets | [Features](https://www.chatbase.co/features/widgets) |
+| Helpdesk | [Features](https://www.chatbase.co/features/helpdesk) |
+| Procedures | [Features](https://www.chatbase.co/features/procedures) |
+| Backstage | [Features](https://www.chatbase.co/features/backstage) |
+| Chat channel | [Chat](https://www.chatbase.co/chat) |
+| Email channel | [Email](https://www.chatbase.co/email) |
+| Voice channel | [Voice](https://www.chatbase.co/voice) |
+| Integrations | [Integrations](https://www.chatbase.co/integrations) |
+| Slack integration | [Slack](https://www.chatbase.co/integrations/slack) |
+| Pricing | [Pricing](https://www.chatbase.co/pricing) |
+| Enterprise | [Enterprise](https://www.chatbase.co/enterprise) |
+| Security | [Security](https://www.chatbase.co/security) |
+| Trust Center | [trust.chatbase.co](https://trust.chatbase.co/) |
+| Customers | [Customers](https://www.chatbase.co/customers) |
+| Customer support use case | [Use case](https://www.chatbase.co/use-cases/customer-support-agent) |
+| Sales agent use case | [Use case](https://www.chatbase.co/use-cases/sales-agent) |
+| Product guidance use case | [Use case](https://www.chatbase.co/use-cases/product-guidance-agent) |
+| AI agents vs chatbots | [Comparison](https://www.chatbase.co/agents-vs-chatbots) |
+| AI agent benchmark | [Benchmark](https://www.chatbase.co/benchmark) |
+| Switch to Chatbase | [Switch](https://www.chatbase.co/switch) |
+| Switch from Fin | [Comparison](https://www.chatbase.co/switch/intercom-fin) |
+| Switch from Zendesk | [Comparison](https://www.chatbase.co/switch/zendesk) |
+| Switch from Gorgias | [Comparison](https://www.chatbase.co/switch/gorgias) |
+| Switch from Decagon | [Comparison](https://www.chatbase.co/switch/decagon) |
+| Switch from Sierra | [Comparison](https://www.chatbase.co/switch/sierra) |
+| Switch from Ada | [Comparison](https://www.chatbase.co/switch/ada) |
+| Switch from Botpress | [Comparison](https://www.chatbase.co/switch/botpress) |
+| Blog | [Blog](https://www.chatbase.co/blog) |
+| Changelog | [Changelog](https://www.chatbase.co/changelog) |
+| Experts program | [Experts](https://www.chatbase.co/experts) |
+| Hire an expert | [Hire](https://www.chatbase.co/experts/hire) |
+| Affiliates | [Partners](https://partners.dub.co/chatbase) |
+| Help / support | [Help](https://www.chatbase.co/help) |
+| Docs | [Docs](https://www.chatbase.co/docs) |
+| Docs index for LLMs | [llms.txt](https://www.chatbase.co/docs/llms.txt) |
+| Full docs in one file | [llms-full.txt](https://www.chatbase.co/docs/llms-full.txt) |
+| Information for AI assistants | [llm-info](https://www.chatbase.co/llm-info) |
+| Machine-readable site guide | [llms.txt](https://www.chatbase.co/llms.txt) |
+| Privacy policy | [Privacy](https://www.chatbase.co/legal/privacy) |
+| Terms | [Terms](https://www.chatbase.co/legal/terms) |
+| DPA | [DPA](https://www.chatbase.co/legal/dpa) |
+| Cookie policy | [Cookies](https://www.chatbase.co/legal/cookie-policy) |
+| Careers | [Jobs](https://jobs.ashbyhq.com/chatbase) |
+
+---
+
+## 24. Full dashboard URL directory
+
+Replace `WORKSPACE` and `AGENT` with your IDs.
+
+### 24.1 Workspace
+
+| Screen | Path |
+| --- | --- |
+| Agents | `/dashboard/WORKSPACE/chatbots` |
+| Usage | `/dashboard/WORKSPACE/usage` |
+| General | `/dashboard/WORKSPACE/settings/general` |
+| Members | `/dashboard/WORKSPACE/settings/members` |
+| Plans | `/dashboard/WORKSPACE/settings/plans` |
+| Billing | `/dashboard/WORKSPACE/settings/billing` |
+| API keys | `/dashboard/WORKSPACE/settings/api-keys` |
+| AI tools | `/dashboard/WORKSPACE/settings/ai-tools` |
+
+### 24.2 Agent
+
+| Screen | Path |
+| --- | --- |
+| Backstage | `/dashboard/WORKSPACE/chatbot/AGENT/backstage` |
+| Playground | `/dashboard/WORKSPACE/chatbot/AGENT/playground` |
+| Instructions | `/dashboard/WORKSPACE/chatbot/AGENT/instructions` |
+| Data Sources | `/dashboard/WORKSPACE/chatbot/AGENT/sources` |
+| Suggestions | `/dashboard/WORKSPACE/chatbot/AGENT/sources/suggestions` |
+| Actions | `/dashboard/WORKSPACE/chatbot/AGENT/actions` |
+| Widgets | `/dashboard/WORKSPACE/chatbot/AGENT/widgets` |
+| Procedures | `/dashboard/WORKSPACE/chatbot/AGENT/procedures` |
+| Voice | `/dashboard/WORKSPACE/chatbot/AGENT/voice` |
+| Missions | `/dashboard/WORKSPACE/chatbot/AGENT/missions` |
+| Guardrails | `/dashboard/WORKSPACE/chatbot/AGENT/security` |
+| Conversations | `/dashboard/WORKSPACE/chatbot/AGENT/activity/chat-logs` |
+| Leads | `/dashboard/WORKSPACE/chatbot/AGENT/activity/leads` |
+| Collected data | `/dashboard/WORKSPACE/chatbot/AGENT/activity/collected-data` |
+| Analytics: Chats | `/dashboard/WORKSPACE/chatbot/AGENT/analytics/chats` |
+| Analytics: Topics | `/dashboard/WORKSPACE/chatbot/AGENT/analytics/topics` |
+| Analytics: Sentiment | `/dashboard/WORKSPACE/chatbot/AGENT/analytics/sentiment` |
+| Analytics: Widgets | `/dashboard/WORKSPACE/chatbot/AGENT/analytics/widgets` |
+| Tests | `/dashboard/WORKSPACE/chatbot/AGENT/tests` |
+| Contacts | `/dashboard/WORKSPACE/chatbot/AGENT/contacts` |
+| Channels | `/dashboard/WORKSPACE/chatbot/AGENT/channels` |
+| Integrations | `/dashboard/WORKSPACE/chatbot/AGENT/integrations` |
+| Outbound | `/dashboard/WORKSPACE/chatbot/AGENT/campaigns` |
+| Settings: General | `/dashboard/WORKSPACE/chatbot/AGENT/settings/general` |
+| Settings: Email | `/dashboard/WORKSPACE/chatbot/AGENT/settings/emails` |
+| Settings: Helpdesk | `/dashboard/WORKSPACE/chatbot/AGENT/settings/helpdesk` |
+| Settings: Custom fields | `/dashboard/WORKSPACE/chatbot/AGENT/settings/custom-fields` |
+| Settings: Custom domains | `/dashboard/WORKSPACE/chatbot/AGENT/settings/custom-domains` |
+| Settings: Webhooks | `/dashboard/WORKSPACE/chatbot/AGENT/settings/webhooks` |
+| Settings: Notifications | `/dashboard/WORKSPACE/chatbot/AGENT/settings/notifications` |
+| Helpdesk inbox | `/help-desk/WORKSPACE/chatbots/AGENT/tickets` |
+
+### 24.3 Helpdesk settings
+
+Base: `/dashboard/WORKSPACE/chatbot/AGENT/settings/helpdesk/`
+
+| Page | Slug |
+| --- | --- |
+| Email | `email` |
+| Members | `members` |
+| Teams & assignment | `teams` |
+| Scheduling | `scheduling` |
+| Ticket reuse | `ticket-reuse` |
+| Triggers | `triggers` |
+| Automations | `automations` |
+| Ticket statuses | `ticket-statuses` |
+| Tags | `tags` |
+| Translation | `translation` |
+| AI draft replies | `ai-draft-reply` |
+| Macros | `macros` |
+| CSAT surveys | `csat` |
