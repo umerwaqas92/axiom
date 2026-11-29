@@ -65,7 +65,7 @@ func (a *API) registerSources(api huma.API) {
 	huma.Register(api, huma.Operation{OperationID: "delete-source", Method: http.MethodDelete, Path: path + "/{sourceID}"}, a.deleteSource)
 }
 
-func (a *API) sourceAgent(ctx context.Context, in GetInput, write bool) (uuid.UUID, error) {
+func (a *API) authorizedAgent(ctx context.Context, in GetInput, write bool) (uuid.UUID, error) {
 	workspaceID, err := a.member(ctx, in.Session, in.WorkspaceID, write)
 	if err != nil {
 		return uuid.Nil, err
@@ -85,7 +85,7 @@ func (a *API) sourceAgent(ctx context.Context, in GetInput, write bool) (uuid.UU
 }
 
 func (a *API) listSources(ctx context.Context, in *GetInput) (*sourceList, error) {
-	agentID, err := a.sourceAgent(ctx, *in, false)
+	agentID, err := a.authorizedAgent(ctx, *in, false)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +103,7 @@ func (a *API) listSources(ctx context.Context, in *GetInput) (*sourceList, error
 }
 
 func (a *API) createSource(ctx context.Context, in *sourceCreate) (*sourceCreated, error) {
-	agentID, err := a.sourceAgent(ctx, in.GetInput, true)
+	agentID, err := a.authorizedAgent(ctx, in.GetInput, true)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +137,7 @@ func (a *API) createSource(ctx context.Context, in *sourceCreate) (*sourceCreate
 }
 
 func (a *API) previewSource(ctx context.Context, in *sourceKey) (*sourcePreview, error) {
-	agentID, err := a.sourceAgent(ctx, in.GetInput, false)
+	agentID, err := a.authorizedAgent(ctx, in.GetInput, false)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func (a *API) previewSource(ctx context.Context, in *sourceKey) (*sourcePreview,
 }
 
 func (a *API) deleteSource(ctx context.Context, in *sourceKey) (*struct{}, error) {
-	agentID, err := a.sourceAgent(ctx, in.GetInput, true)
+	agentID, err := a.authorizedAgent(ctx, in.GetInput, true)
 	if err != nil {
 		return nil, err
 	}

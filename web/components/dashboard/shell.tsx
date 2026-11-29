@@ -60,6 +60,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { api } from "@/lib/api";
 import { useAgents } from "@/lib/agents";
 import { initials, useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -103,9 +104,10 @@ function itemActive(pathname: string, href: string) {
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, workspace, workspaces, selectWorkspace, signOut } = useAuth();
-  const { agents, loading: agentsLoading } = useAgents();
+  const { agents, refresh, loading: agentsLoading } = useAgents();
 
-  const [published, setPublished] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [publishMessage, setPublishMessage] = useState("");
   const [newOpen, setNewOpen] = useState(false);
   // The sidebar writes `sidebar_state` to a cookie; read it so the collapsed
   // rail survives a reload.
@@ -141,9 +143,19 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       : standalone[segments[1]] ??
         pageSegment.charAt(0).toUpperCase() + pageSegment.slice(1).replace(/-/g, " ");
 
-  function publish() {
-    setPublished(true);
-    window.setTimeout(() => setPublished(false), 1800);
+  async function publish() {
+    if (!workspace || !agentId || publishing) return;
+    setPublishing(true);
+    setPublishMessage("");
+    try {
+      const version = await api<{version: number}>(`/v1/workspaces/${workspace.id}/agents/${agentId}/publish`, { method: "POST" });
+      setPublishMessage(`Published v${version.version}`);
+      await refresh();
+    } catch (error) {
+      setPublishMessage(error instanceof Error ? error.message : "Publication failed");
+    } finally {
+      setPublishing(false);
+    }
   }
 
   return (
@@ -403,25 +415,19 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               </Button>
 
               <div className="flex items-center gap-1.5">
-                <span className="hidden text-[10.5px] text-ink-400 sm:inline">1 change</span>
+                <span className="hidden text-[10.5px] text-ink-400 sm:inline" role="status">{publishMessage}</span>
                 <Button
                   size="sm"
+                  disabled={!agentId || !workspace || publishing}
                   onClick={publish}
                   className={cn(
                     "h-8 rounded-lg px-3 text-[11px] font-medium",
-                    published ? "bg-emerald-600 text-white hover:bg-emerald-600" : "bg-ink-900 hover:bg-ink-800"
+                    currentAgent?.status === "live" ? "bg-emerald-600 text-white hover:bg-emerald-600" : "bg-ink-900 hover:bg-ink-800"
                   )}
                 >
-                  {published ? "Published" : "Publish"}
+                  {publishing ? "Publishing…" : "Publish"}
                 </Button>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label="Publish options"
-                  className="hidden h-8 w-7 border-ink-200 bg-white text-ink-400 hover:border-ink-300 sm:inline-flex"
-                >
-                  <ChevronDown className="h-3.5 w-3.5" />
-                </Button>
+                {agentId && <a className="text-xs underline" href={`/dashboard/${agentId}/versions`}>History</a>}
               </div>
 
               <DropdownMenu>

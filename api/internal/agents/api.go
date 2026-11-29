@@ -20,6 +20,7 @@ type API struct {
 func Register(api huma.API, svc *Service, authSvc *auth.Service) {
 	a := &API{svc: svc, auth: authSvc}
 	a.registerSources(api)
+	a.registerInstructions(api)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "list-agents",
