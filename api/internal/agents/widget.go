@@ -29,6 +29,9 @@ type widgetSettings struct {
 	AccentColor    string   `json:"accent_color"`
 	Suggestions    []string `json:"suggestions"`
 	LeadCapture    bool     `json:"lead_capture"`
+	Placeholder    string   `json:"placeholder"`
+	Footer         string   `json:"footer"`
+	ShowBranding   bool     `json:"show_branding"`
 	AgentName      string   `json:"agent_name,omitempty"`
 }
 
@@ -66,25 +69,29 @@ func (s *widgetSettings) applyDefaults(agentName string) {
 	if len(s.Suggestions) == 0 {
 		s.Suggestions = append([]string{}, defaultSuggestions...)
 	}
+	if strings.TrimSpace(s.Placeholder) == "" {
+		s.Placeholder = "Message..."
+	}
 }
 
 func scanWidget(row pgx.Row) (widgetSettings, error) {
 	var item widgetSettings
-	var name, title, welcome, color string
+	var name, title, welcome, color, placeholder, footer string
 	var raw []byte
-	var lead bool
-	err := row.Scan(&name, &title, &welcome, &color, &raw, &lead)
+	var lead, branding bool
+	err := row.Scan(&name, &title, &welcome, &color, &raw, &lead, &placeholder, &footer, &branding)
 	if err != nil {
 		return item, err
 	}
-	item = widgetSettings{Title: title, WelcomeMessage: welcome, AccentColor: color, LeadCapture: lead}
+	item = widgetSettings{Title: title, WelcomeMessage: welcome, AccentColor: color, LeadCapture: lead, Placeholder: placeholder, Footer: footer, ShowBranding: branding}
 	_ = json.Unmarshal(raw, &item.Suggestions)
 	item.applyDefaults(name)
 	return item, nil
 }
 
 const widgetSelect = `select a.name, coalesce(w.title,''), coalesce(w.welcome_message,''),
- coalesce(w.accent_color,'#2F5BFF'), coalesce(w.suggestions,'[]'::jsonb), coalesce(w.lead_capture,false)`
+ coalesce(w.accent_color,'#2F5BFF'), coalesce(w.suggestions,'[]'::jsonb), coalesce(w.lead_capture,false),
+ coalesce(w.placeholder,'Message...'), coalesce(w.footer,''), coalesce(w.show_branding,true)`
 
 func (a *API) getWidget(ctx context.Context, in *GetInput) (*widgetOutput, error) {
 	agentID, err := a.authorizedAgent(ctx, *in, false)
@@ -135,15 +142,19 @@ func (a *API) updateWidget(ctx context.Context, in *widgetUpdateInput) (*widgetO
 	if len([]rune(body.Title)) > 120 || len([]rune(body.WelcomeMessage)) > 600 {
 		return nil, huma.Error422UnprocessableEntity("Widget text is too long")
 	}
+	if len([]rune(body.Placeholder)) > 80 || len([]rune(body.Footer)) > 200 {
+		return nil, huma.Error422UnprocessableEntity("Widget text is too long")
+	}
 	raw, err := json.Marshal(clean)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Could not save widget settings", err)
 	}
-	_, err = a.svc.DB.Exec(ctx, `insert into axiom_agent_widgets(agent_id,title,welcome_message,accent_color,suggestions,lead_capture)
- values($1,$2,$3,$4,$5,$6)
+	_, err = a.svc.DB.Exec(ctx, `insert into axiom_agent_widgets(agent_id,title,welcome_message,accent_color,suggestions,lead_capture,placeholder,footer,show_branding)
+ values($1,$2,$3,$4,$5,$6,$7,$8,$9)
  on conflict (agent_id) do update set title=excluded.title, welcome_message=excluded.welcome_message,
- accent_color=excluded.accent_color, suggestions=excluded.suggestions, lead_capture=excluded.lead_capture, updated_at=now()`,
-		agentID, body.Title, body.WelcomeMessage, body.AccentColor, string(raw), body.LeadCapture)
+ accent_color=excluded.accent_color, suggestions=excluded.suggestions, lead_capture=excluded.lead_capture,
+ placeholder=excluded.placeholder, footer=excluded.footer, show_branding=excluded.show_branding, updated_at=now()`,
+		agentID, body.Title, body.WelcomeMessage, body.AccentColor, string(raw), body.LeadCapture, body.Placeholder, body.Footer, body.ShowBranding)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Could not save widget settings", err)
 	}

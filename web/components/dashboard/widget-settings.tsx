@@ -23,6 +23,9 @@ type WidgetConfig = {
   accent_color: string;
   suggestions: string[];
   lead_capture: boolean;
+  placeholder: string;
+  footer: string;
+  show_branding: boolean;
   agent_name?: string;
 };
 
@@ -66,7 +69,7 @@ function Preview({ config }: { config: WidgetConfig }) {
         </div>
         <div className="flex items-center gap-1.5 border-t border-ink-100 p-2.5">
           <span className="flex-1 rounded-full border border-ink-200 px-2.5 py-1.5 text-[9.5px] text-ink-400">
-            Message…
+            {config.placeholder || "Message..."}
           </span>
           <span
             className="grid h-6 w-6 place-items-center rounded-full text-white"
@@ -75,7 +78,12 @@ function Preview({ config }: { config: WidgetConfig }) {
             <Send className="h-2.5 w-2.5" />
           </span>
         </div>
-        <p className="pb-2 text-center text-[8px] text-ink-400">Powered by Axiom</p>
+        {config.footer && (
+          <p className="px-3 pb-1 text-center text-[8px] text-ink-400">{config.footer}</p>
+        )}
+        {config.show_branding && (
+          <p className="pb-2 text-center text-[8px] text-ink-400">Powered by Axiom</p>
+        )}
       </div>
       <span
         className="absolute bottom-12 right-12 grid h-11 w-11 place-items-center rounded-full text-white shadow-lg"
@@ -143,6 +151,9 @@ export function WidgetSettings({ agent }: { agent: string }) {
           accent_color: config.accent_color,
           suggestions: config.suggestions.filter((item) => item.trim()),
           lead_capture: config.lead_capture,
+          placeholder: config.placeholder,
+          footer: config.footer,
+          show_branding: config.show_branding,
         }),
       });
       setConfig(result);
@@ -329,6 +340,31 @@ export function WidgetSettings({ agent }: { agent: string }) {
                   />
                 </div>
                 <div className="space-y-1.5">
+                  <Label htmlFor="widget-placeholder" className="text-[11px]">
+                    Message placeholder
+                  </Label>
+                  <Input
+                    id="widget-placeholder"
+                    maxLength={80}
+                    value={config.placeholder}
+                    onChange={(event) => update({ placeholder: event.target.value })}
+                    className="h-8 text-[11.5px]"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="widget-footer" className="text-[11px]">
+                    Footer note
+                  </Label>
+                  <Input
+                    id="widget-footer"
+                    maxLength={200}
+                    placeholder="Optional, shown under the message box"
+                    value={config.footer}
+                    onChange={(event) => update({ footer: event.target.value })}
+                    className="h-8 text-[11.5px]"
+                  />
+                </div>
+                <div className="space-y-1.5">
                   <Label htmlFor="widget-color" className="text-[11px]">
                     Accent color
                   </Label>
@@ -399,6 +435,20 @@ export function WidgetSettings({ agent }: { agent: string }) {
                       </div>
                     ))}
                   </div>
+                </div>
+
+                <div className="flex items-start justify-between gap-3 border-t border-ink-100 pt-3">
+                  <div>
+                    <p className="text-[11px] font-medium text-ink-700">Show &quot;Powered by Axiom&quot;</p>
+                    <p className="text-[10px] leading-relaxed text-ink-400">
+                      Turn off to hide the branding under the message box.
+                    </p>
+                  </div>
+                  <Switch
+                    aria-label="Show Axiom branding"
+                    checked={config.show_branding}
+                    onCheckedChange={(value) => update({ show_branding: value })}
+                  />
                 </div>
 
                 <div className="flex items-start justify-between gap-3 border-t border-ink-100 pt-3">

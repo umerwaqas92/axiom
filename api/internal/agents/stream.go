@@ -32,6 +32,7 @@ type streamChatInput struct {
 	Body struct {
 		Messages       []chatTurn `json:"messages" minItems:"1" maxItems:"24"`
 		ConversationID *uuid.UUID `json:"conversation_id,omitempty"`
+		Regenerate     bool       `json:"regenerate,omitempty"`
 	}
 }
 
@@ -41,6 +42,7 @@ type publicStreamInput struct {
 		Messages       []chatTurn   `json:"messages" minItems:"1" maxItems:"12"`
 		ConversationID *uuid.UUID   `json:"conversation_id,omitempty"`
 		Visitor        *chatVisitor `json:"visitor,omitempty"`
+		Regenerate     bool         `json:"regenerate,omitempty"`
 	}
 }
 
@@ -75,7 +77,7 @@ func (a *API) playgroundStream(ctx context.Context, in *streamChatInput) (*huma.
 		return nil, err
 	}
 	convID := in.Body.ConversationID
-	return a.streamResponse(agentID, convID, "playground", turns, draft.Body.Temperature, refs, nil), nil
+	return a.streamResponse(agentID, convID, "playground", turns, draft.Body.Temperature, refs, nil, in.Body.Regenerate), nil
 }
 
 func (a *API) publicStream(ctx context.Context, in *publicStreamInput) (*huma.StreamResponse, error) {
@@ -106,12 +108,12 @@ func (a *API) publicStream(ctx context.Context, in *publicStreamInput) (*huma.St
 	if err != nil {
 		return nil, err
 	}
-	return a.streamResponse(agentID, in.Body.ConversationID, "web", turns, version.Temperature, refs, in.Body.Visitor), nil
+	return a.streamResponse(agentID, in.Body.ConversationID, "web", turns, version.Temperature, refs, in.Body.Visitor, in.Body.Regenerate), nil
 }
 
 // streamResponse writes newline-delimited SSE events: deltas, then a done event
 // carrying the conversation id, message id, and the sources used.
-func (a *API) streamResponse(agentID uuid.UUID, convID *uuid.UUID, channel string, turns []chatTurn, temperature float64, refs []map[string]string, visitor *chatVisitor) *huma.StreamResponse {
+func (a *API) streamResponse(agentID uuid.UUID, convID *uuid.UUID, channel string, turns []chatTurn, temperature float64, refs []map[string]string, visitor *chatVisitor, regenerate bool) *huma.StreamResponse {
 	return &huma.StreamResponse{Body: func(hctx huma.Context) {
 		hctx.SetHeader("Content-Type", "text/event-stream")
 		hctx.SetHeader("Cache-Control", "no-cache")
@@ -146,7 +148,7 @@ func (a *API) streamResponse(agentID uuid.UUID, convID *uuid.UUID, channel strin
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		id, messageID, err := a.saveConversationTurn(ctx, agentID, convID, channel, userText, reply.String(), citations(refs), visitor)
+		id, messageID, err := a.saveConversationTurn(ctx, agentID, convID, channel, userText, reply.String(), citations(refs), visitor, regenerate)
 		if err != nil {
 			send(streamEvent{Type: "error", Detail: "The reply could not be saved"})
 			return

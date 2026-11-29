@@ -94,7 +94,7 @@ func (a *API) deleteAgentConversations(ctx context.Context, in *GetInput) (*dele
 	return out, nil
 }
 
-func (a *API) saveConversationTurn(ctx context.Context, agentID uuid.UUID, existing *uuid.UUID, channel, userText, reply string, sources []chatSource, visitor *chatVisitor) (uuid.UUID, uuid.UUID, error) {
+func (a *API) saveConversationTurn(ctx context.Context, agentID uuid.UUID, existing *uuid.UUID, channel, userText, reply string, sources []chatSource, visitor *chatVisitor, regenerate ...bool) (uuid.UUID, uuid.UUID, error) {
 	var messageID uuid.UUID
 	visitorName, visitorEmail := "", ""
 	if visitor != nil {
@@ -132,7 +132,13 @@ func (a *API) saveConversationTurn(ctx context.Context, agentID uuid.UUID, exist
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err
 	}
-	if _, err = tx.Exec(ctx, `insert into axiom_conversation_messages(conversation_id,role,content) values($1,'user',$2)`, id, userText); err != nil {
+	replaceTurn := len(regenerate) > 0 && regenerate[0]
+	if replaceTurn {
+		// Regenerating reuses the existing user turn: drop its last reply.
+		if _, err = tx.Exec(ctx, `delete from axiom_conversation_messages where id=(select id from axiom_conversation_messages where conversation_id=$1 order by id desc limit 1) and role='assistant'`, id); err != nil {
+			return uuid.Nil, uuid.Nil, err
+		}
+	} else if _, err = tx.Exec(ctx, `insert into axiom_conversation_messages(conversation_id,role,content) values($1,'user',$2)`, id, userText); err != nil {
 		return uuid.Nil, uuid.Nil, err
 	}
 	if err = tx.QueryRow(ctx, `insert into axiom_conversation_messages(conversation_id,role,content,sources) values($1,'assistant',$2,$3) returning message_id`,

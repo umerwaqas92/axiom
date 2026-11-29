@@ -65,6 +65,9 @@ type AgentChatProps = {
   suggestions?: string[];
   accent?: string;
   leadCapture?: boolean;
+  placeholder?: string;
+  footer?: string;
+  showBranding?: boolean;
   publicLink?: boolean;
 };
 
@@ -76,6 +79,9 @@ export function AgentChat({
   suggestions = defaultSuggestions,
   accent = "#0B0B0E",
   leadCapture = false,
+  placeholder = "Message...",
+  footer = "",
+  showBranding = true,
   publicLink = false,
 }: AgentChatProps) {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -116,6 +122,7 @@ export function AgentChat({
             .map(({ role, content }) => ({ role, content })),
           conversation_id: conversationID,
           visitor,
+          regenerate: replaceFrom !== undefined,
         },
         (text) =>
           setMessages((current) => {
@@ -422,7 +429,7 @@ export function AgentChat({
       >
         <Input
           aria-label="Message"
-          placeholder={needsLead ? "Enter your details to start" : "Message your agent…"}
+          placeholder={needsLead ? "Enter your details to start" : placeholder}
           maxLength={publicLink ? 2000 : 16000}
           disabled={busy || needsLead}
           value={draft}
@@ -441,8 +448,11 @@ export function AgentChat({
         </Button>
       </form>
 
-      {publicLink && (
-        <p className="pb-2 text-center text-[9px] text-ink-400">Powered by Axiom</p>
+      {publicLink && (footer || showBranding) && (
+        <div className="space-y-0.5 pb-2 text-center">
+          {footer && <p className="text-[9px] text-ink-400">{footer}</p>}
+          {showBranding && <p className="text-[9px] text-ink-400">Powered by Axiom</p>}
+        </div>
       )}
 
       <Dialog open={!!sourcesOpen} onOpenChange={(open) => !open && setSourcesOpen(undefined)}>

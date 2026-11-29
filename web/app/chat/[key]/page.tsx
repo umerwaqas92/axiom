@@ -11,6 +11,9 @@ type WidgetConfig = {
   accent_color: string;
   suggestions: string[];
   lead_capture: boolean;
+  placeholder: string;
+  footer: string;
+  show_branding: boolean;
   agent_name?: string;
 };
 
@@ -52,6 +55,9 @@ export default function ChatPage() {
           suggestions={config.suggestions}
           accent={config.accent_color}
           leadCapture={config.lead_capture}
+          placeholder={config.placeholder}
+          footer={config.footer}
+          showBranding={config.show_branding}
           streamPath={`/v1/chat/${encodeURIComponent(key)}/stream`}
           feedbackPath={(_, messageID) =>
             `/v1/chat/${encodeURIComponent(key)}/messages/${messageID}/feedback`
