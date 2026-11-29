@@ -15,6 +15,7 @@ import {
   Lock,
   MoreHorizontal,
   Pencil,
+  Plus,
   RefreshCw,
   RotateCcw,
   Search,
@@ -77,6 +78,8 @@ type Preview = {
   chunks: number;
   index_error: string;
 };
+type DraftFile = { name: string; content: string };
+type DraftPair = { question: string; answer: string };
 type Draft = {
   id?: string;
   kind: Kind;
@@ -84,6 +87,8 @@ type Draft = {
   content: string;
   answer: string;
   links: { url: string; checked: boolean }[];
+  files: DraftFile[];
+  pairs: DraftPair[];
 };
 
 const labels: Record<Kind, string> = {
@@ -249,7 +254,15 @@ export default function SourcesPage() {
 
   function add(kind: Kind) {
     setError("");
-    setDraft({ kind, name: "", content: "", answer: "", links: [] });
+    setDraft({
+      kind,
+      name: "",
+      content: "",
+      answer: "",
+      links: [],
+      files: [],
+      pairs: [{ question: "", answer: "" }],
+    });
   }
 
   async function show(item: Source) {
@@ -289,6 +302,8 @@ export default function SourcesPage() {
         content: body.kind === "website" ? websiteURL(body.content) : body.content,
         answer: body.answer,
         links: [],
+        files: [],
+        pairs: [{ question: body.kind === "qa" ? body.content : "", answer: body.answer }],
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not open source");
@@ -297,27 +312,82 @@ export default function SourcesPage() {
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    if (!draft) return;
+    if (!draft || !canSubmit) return;
     setBusy(true);
     setError("");
     const links = draft.links.filter((link) => link.checked).map((link) => link.url);
+    const targets: { name: string; content: string; answer: string }[] = [];
+    if (!draft.id && draft.kind === "file") {
+      targets.push(...draft.files.map((file) => ({ name: file.name, content: file.content, answer: "" })));
+    } else if (!draft.id && draft.kind === "qa") {
+      targets.push(
+        ...draft.pairs
+          .filter((pair) => pair.question.trim() && pair.answer.trim())
+          .map((pair) => ({
+            name: pair.question.trim().slice(0, 120),
+            content: pair.question.trim(),
+            answer: pair.answer.trim(),
+          }))
+      );
+    } else {
+      targets.push({ name: draft.name, content: draft.content, answer: draft.answer });
+    }
     try {
-      await api(draft.id ? `${base}/${draft.id}` : base, {
-        method: draft.id ? "PUT" : "POST",
-        body: JSON.stringify({
-          kind: draft.kind,
-          name: draft.name,
-          content: draft.content,
-          answer: draft.answer,
-          links: draft.kind === "website" ? links : undefined,
-        }),
-      });
+      for (const target of targets) {
+        await api(draft.id ? `${base}/${draft.id}` : base, {
+          method: draft.id ? "PUT" : "POST",
+          body: JSON.stringify({
+            kind: draft.kind,
+            name: target.name,
+            content: target.content,
+            answer: target.answer,
+            links: draft.kind === "website" ? links : undefined,
+          }),
+        });
+      }
       setDraft(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save source");
     } finally {
       setBusy(false);
+    }
+  }
+
+  const completePairs = draft?.pairs.filter((pair) => pair.question.trim() && pair.answer.trim()).length ?? 0;
+  const canSubmit = !!draft && (
+    draft.id
+      ? draft.kind === "qa"
+        ? completePairs > 0
+        : !!draft.name.trim() && !!draft.content.trim()
+      : draft.kind === "file"
+      ? draft.files.length > 0
+      : draft.kind === "qa"
+      ? completePairs > 0
+      : !!draft.name.trim() && !!draft.content.trim()
+  );
+
+  async function fetchSitemap() {
+    if (!draft || !draft.content.startsWith("http")) {
+      setError("Enter a full website URL starting with https://");
+      return;
+    }
+    setDiscovering(true);
+    setError("");
+    try {
+      const result = await api<{ links: string[] }>(`${base}/sitemap`, {
+        method: "POST",
+        body: JSON.stringify({ url: draft.content }),
+      });
+      setDraft({
+        ...draft,
+        name: draft.name || result.links[0],
+        links: result.links.map((url) => ({ url, checked: true })),
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not read the sitemap");
+    } finally {
+      setDiscovering(false);
     }
   }
 
@@ -760,50 +830,99 @@ export default function SourcesPage() {
           </PanelHeader>
           {draft && (
             <form onSubmit={save} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="source-name">Name</Label>
-                <Input
-                  id="source-name"
-                  required
-                  maxLength={160}
-                  value={draft.name}
-                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                />
-              </div>
+              {(draft.kind === "text" || draft.kind === "website" || !!draft.id) && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="source-name">Name</Label>
+                  <Input
+                    id="source-name"
+                    maxLength={160}
+                    value={draft.name}
+                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                  />
+                </div>
+              )}
 
               {draft.kind === "file" && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="source-file">Document (.txt, .docx, .pdf)</Label>
+                <div className="space-y-2">
+                  <Label htmlFor="source-file">
+                    Documents (.txt, .docx, .pdf) · up to 5 at a time
+                  </Label>
                   <Input
                     id="source-file"
                     type="file"
+                    multiple
                     accept=".txt,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                     onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      if (file.size > maxDocumentBytes) {
-                        setError("Documents must be 512 KB or smaller.");
-                        e.target.value = "";
-                        return;
-                      }
+                      const list = Array.from(e.target.files ?? []);
+                      e.target.value = "";
+                      if (list.length === 0) return;
                       setBusy(true);
                       setError("");
                       try {
-                        const content = (await extractDocument(file)).trim();
-                        if (!content) throw new Error("No readable text was found. Scanned PDFs need OCR.");
-                        if (content.length > maxExtractedCharacters)
-                          throw new Error("Extracted text exceeds the 64 KB source limit.");
+                        const added: DraftFile[] = [];
+                        for (const file of list.slice(0, 5)) {
+                          if (file.size > maxDocumentBytes) {
+                            setError(`${file.name} is larger than 512 KB and was skipped.`);
+                            continue;
+                          }
+                          const content = (await extractDocument(file)).trim();
+                          if (!content) {
+                            setError(`${file.name} has no readable text (scanned PDFs need OCR).`);
+                            continue;
+                          }
+                          if (content.length > maxExtractedCharacters) {
+                            setError(`${file.name} exceeds the 64 KB source limit and was skipped.`);
+                            continue;
+                          }
+                          added.push({ name: file.name, content });
+                        }
                         setDraft((current) =>
-                          current ? { ...current, name: current.name || file.name, content } : current
+                          current
+                            ? {
+                                ...current,
+                                files: [...current.files, ...added].slice(0, 5),
+                                name: current.name || added[0]?.name || "",
+                              }
+                            : current
                         );
                       } catch (err) {
-                        setError(err instanceof Error ? err.message : "Could not read this document.");
-                        e.target.value = "";
+                        setError(err instanceof Error ? err.message : "Could not read these documents.");
                       } finally {
                         setBusy(false);
                       }
                     }}
                   />
+                  {draft.files.length > 0 && (
+                    <ul className="space-y-1 rounded-lg border border-ink-200 p-2">
+                      {draft.files.map((file, index) => (
+                        <li key={`${file.name}-${index}`} className="flex items-center gap-2 px-1">
+                          <FileText className="h-3.5 w-3.5 shrink-0 text-ink-400" />
+                          <span className="min-w-0 flex-1 truncate text-[11px] text-ink-600">{file.name}</span>
+                          <span className="shrink-0 text-[9.5px] text-ink-400">
+                            {Math.max(1, Math.round(file.content.length / 1024))} KB
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Remove ${file.name}`}
+                            onClick={() =>
+                              setDraft({
+                                ...draft,
+                                files: draft.files.filter((_, itemIndex) => itemIndex !== index),
+                              })
+                            }
+                            className="h-6 w-6 text-ink-400"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="text-[10px] text-ink-400">
+                    Each document becomes its own source and is embedded separately.
+                  </p>
                 </div>
               )}
 
@@ -828,6 +947,14 @@ export default function SourcesPage() {
                         onClick={() => void discover()}
                       >
                         {discovering ? "Fetching…" : "Fetch links"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={discovering || !draft.content.trim()}
+                        onClick={() => void fetchSitemap()}
+                      >
+                        Sitemap
                       </Button>
                     </div>
                   </div>
@@ -878,21 +1005,18 @@ export default function SourcesPage() {
                   )}
                   {draft.links.length === 0 && (
                     <p className="text-[11px] text-ink-400">
-                      Fetch links to preview the pages that will be crawled. Without a preview up to six
-                      same-site pages are indexed.
+                      Fetch links to preview the pages that will be crawled, or import a sitemap.
+                      Without a preview up to 20 same-site pages are indexed.
                     </p>
                   )}
                 </div>
               )}
 
-              {draft.kind !== "file" && draft.kind !== "website" && (
+              {draft.kind === "text" && (
                 <div className="space-y-1.5">
-                  <Label htmlFor="source-content">
-                    {draft.kind === "qa" ? "Question" : "Content"}
-                  </Label>
+                  <Label htmlFor="source-content">Content</Label>
                   <Textarea
                     id="source-content"
-                    required
                     maxLength={65536}
                     rows={7}
                     value={draft.content}
@@ -902,16 +1026,78 @@ export default function SourcesPage() {
               )}
 
               {draft.kind === "qa" && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="source-answer">Answer</Label>
-                  <Textarea
-                    id="source-answer"
-                    required
-                    maxLength={65536}
-                    rows={4}
-                    value={draft.answer}
-                    onChange={(e) => setDraft({ ...draft, answer: e.target.value })}
-                  />
+                <div className="space-y-3">
+                  {draft.pairs.map((pair, index) => (
+                    <div key={index} className="space-y-2 rounded-lg border border-ink-200 p-3">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[11px] font-medium text-ink-600">Q&amp;A {index + 1}</p>
+                        {draft.pairs.length > 1 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Remove Q&A ${index + 1}`}
+                            onClick={() =>
+                              setDraft({
+                                ...draft,
+                                pairs: draft.pairs.filter((_, itemIndex) => itemIndex !== index),
+                              })
+                            }
+                            className="h-6 w-6 text-ink-400"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        )}
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`qa-question-${index}`}>Question</Label>
+                        <Textarea
+                          id={`qa-question-${index}`}
+                          rows={2}
+                          maxLength={65536}
+                          value={pair.question}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              pairs: draft.pairs.map((item, itemIndex) =>
+                                itemIndex === index ? { ...item, question: e.target.value } : item
+                              ),
+                            })
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`qa-answer-${index}`}>Answer</Label>
+                        <Textarea
+                          id={`qa-answer-${index}`}
+                          rows={3}
+                          maxLength={65536}
+                          value={pair.answer}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              pairs: draft.pairs.map((item, itemIndex) =>
+                                itemIndex === index ? { ...item, answer: e.target.value } : item
+                              ),
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  {!draft.id && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setDraft({ ...draft, pairs: [...draft.pairs, { question: "", answer: "" }] })
+                      }
+                      className="h-7 gap-1 text-[10.5px]"
+                    >
+                      <Plus className="h-3 w-3" /> Add another Q&amp;A
+                    </Button>
+                  )}
                 </div>
               )}
 
@@ -925,8 +1111,16 @@ export default function SourcesPage() {
                 <Button type="button" variant="outline" onClick={() => setDraft(null)} disabled={busy}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={busy || !draft.name.trim() || !draft.content.trim()}>
-                  {busy ? "Indexing…" : draft.id ? "Save changes" : "Train source"}
+                <Button type="submit" disabled={busy || !canSubmit}>
+                  {busy
+                    ? "Indexing…"
+                    : draft.id
+                    ? "Save changes"
+                    : draft.kind === "file"
+                    ? `Train ${draft.files.length} file${draft.files.length === 1 ? "" : "s"}`
+                    : draft.kind === "qa"
+                    ? `Train ${completePairs} Q&A${completePairs === 1 ? "" : "s"}`
+                    : "Train source"}
                 </Button>
               </PanelFooter>
             </form>

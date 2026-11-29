@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -73,6 +75,19 @@ type bulkDeleteOutput struct {
 	}
 }
 
+type sitemapInput struct {
+	GetInput
+	Body struct {
+		URL string `json:"url" maxLength:"2000"`
+	}
+}
+
+type sitemapOutput struct {
+	Body struct {
+		Links []string `json:"links"`
+	}
+}
+
 type sourceCreate struct {
 	GetInput
 	Body sourceDraft
@@ -116,6 +131,7 @@ func (a *API) registerSources(api huma.API) {
 	}, a.updateSource)
 	huma.Register(api, huma.Operation{OperationID: "delete-source", Method: http.MethodDelete, Path: path + "/{sourceID}"}, a.deleteSource)
 	huma.Register(api, huma.Operation{OperationID: "discover-source-links", Method: http.MethodPost, Path: path + "/discover"}, a.discoverLinks)
+	huma.Register(api, huma.Operation{OperationID: "sitemap-source-links", Method: http.MethodPost, Path: path + "/sitemap"}, a.sitemapLinks)
 	huma.Register(api, huma.Operation{OperationID: "reindex-agent-sources", Method: http.MethodPost, Path: path + "/reindex"}, a.reindexSources)
 	huma.Register(api, huma.Operation{OperationID: "reindex-source", Method: http.MethodPost, Path: path + "/{sourceID}/reindex"}, a.reindexSource)
 	huma.Register(api, huma.Operation{OperationID: "bulk-delete-sources", Method: http.MethodPost, Path: path + "/bulk-delete", MaxBodyBytes: 65536}, a.bulkDeleteSources)
@@ -190,7 +206,7 @@ func prepareSource(ctx context.Context, draft sourceDraft) ([]rag.Page, string, 
 				return nil, "", huma.Error422UnprocessableEntity("Could not read the selected links")
 			}
 		} else {
-			pages, err = rag.Crawl(ctx, root, 6)
+			pages, err = rag.Crawl(ctx, root, 20)
 			if err != nil {
 				return nil, "", huma.Error422UnprocessableEntity("Could not read that website: " + err.Error())
 			}
@@ -232,6 +248,31 @@ func storedWebsiteLinks(content string) []string {
 		if strings.HasPrefix(line, "[links] ") {
 			return strings.Fields(strings.TrimPrefix(line, "[links] "))
 		}
+	}
+	return nil
+}
+
+// checkSourceBudget keeps an agent under the 1 MB free-plan knowledge limit.
+func (a *API) checkSourceBudget(ctx context.Context, agentID uuid.UUID, add int, exclude uuid.UUID) error {
+	var total int
+	var excludeArg *uuid.UUID
+	if exclude != uuid.Nil {
+		excludeArg = &exclude
+	}
+	err := a.svc.DB.QueryRow(ctx, `select coalesce(sum(octet_length(content)+octet_length(answer)),0)
+ from axiom_sources where agent_id=$1 and id is distinct from $2`, agentID, excludeArg).Scan(&total)
+	if err != nil {
+		return huma.Error500InternalServerError("Could not check the source limit", err)
+	}
+	limit := 1 << 20
+	if value := os.Getenv("SOURCE_BUDGET_BYTES"); value != "" {
+		if parsed, err := strconv.Atoi(value); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+	if total+add > limit {
+		used := total / 1024
+		return huma.Error422UnprocessableEntity(fmt.Sprintf("This source would exceed the %d MB plan limit (%d KB already used). Remove a source or trim this one.", limit/(1<<20), used))
 	}
 	return nil
 }
@@ -287,6 +328,9 @@ func (a *API) createSource(ctx context.Context, in *sourceCreate) (*sourceCreate
 	if err != nil {
 		return nil, err
 	}
+	if err := a.checkSourceBudget(ctx, agentID, len(stored)+len(draft.Answer), uuid.Nil); err != nil {
+		return nil, err
+	}
 	var sourceID uuid.UUID
 	err = a.svc.DB.QueryRow(ctx, "insert into axiom_sources (agent_id, kind, name, content, answer) values ($1, $2, $3, $4, $5) returning id",
 		agentID, draft.Kind, draft.Name, stored, draft.Answer).Scan(&sourceID)
@@ -312,6 +356,9 @@ func (a *API) updateSource(ctx context.Context, in *sourceUpdate) (*sourceCreate
 	}
 	pages, stored, err := prepareSource(ctx, draft)
 	if err != nil {
+		return nil, err
+	}
+	if err := a.checkSourceBudget(ctx, agentID, len(stored)+len(draft.Answer), in.SourceID); err != nil {
 		return nil, err
 	}
 	tag, err := a.svc.DB.Exec(ctx, "update axiom_sources set kind=$3, name=$4, content=$5, answer=$6, updated_at=now() where agent_id=$1 and id=$2",
@@ -369,11 +416,29 @@ func (a *API) discoverLinks(ctx context.Context, in *discoverInput) (*discoverOu
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" {
 		return nil, huma.Error422UnprocessableEntity("Enter an HTTP or HTTPS URL")
 	}
-	links, err := rag.Discover(ctx, link, 12)
+	links, err := rag.Discover(ctx, link, 40)
 	if err != nil {
 		return nil, huma.Error422UnprocessableEntity("Could not read that website: " + err.Error())
 	}
 	out := &discoverOutput{}
+	out.Body.Links = links
+	return out, nil
+}
+
+func (a *API) sitemapLinks(ctx context.Context, in *sitemapInput) (*sitemapOutput, error) {
+	if _, err := a.authorizedAgent(ctx, in.GetInput, false); err != nil {
+		return nil, err
+	}
+	link := strings.TrimSpace(in.Body.URL)
+	parsed, err := url.Parse(link)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" {
+		return nil, huma.Error422UnprocessableEntity("Enter an HTTP or HTTPS sitemap URL")
+	}
+	links, err := rag.Sitemap(ctx, link, 100)
+	if err != nil {
+		return nil, huma.Error422UnprocessableEntity("Could not read that sitemap: " + err.Error())
+	}
+	out := &sitemapOutput{}
 	out.Body.Links = links
 	return out, nil
 }

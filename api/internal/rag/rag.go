@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"html"
@@ -548,4 +549,87 @@ func Crawl(ctx context.Context, raw string, maxPages int) ([]Page, error) {
 		return nil, errors.New("no readable text found at that URL")
 	}
 	return pages, nil
+}
+
+// Sitemap reads a sitemap (or sitemap index) and returns the page URLs it lists.
+func Sitemap(ctx context.Context, raw string, max int) ([]string, error) {
+	start, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || start.Hostname() == "" {
+		return nil, errors.New("enter a valid sitemap URL")
+	}
+	if max <= 0 {
+		max = 100
+	}
+	links := make([]string, 0, max)
+	seen := map[string]bool{}
+	add := func(loc string) {
+		loc = strings.TrimSpace(loc)
+		if loc == "" || seen[loc] || len(links) >= max {
+			return
+		}
+		parsed, err := url.Parse(loc)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+			return
+		}
+		seen[loc] = true
+		links = append(links, loc)
+	}
+	var walk func(target string, depth int)
+	walk = func(target string, depth int) {
+		body, err := fetchRaw(ctx, target)
+		if err != nil {
+			return
+		}
+		var doc struct {
+			URLs []struct {
+				Loc string `xml:"loc"`
+			} `xml:"url"`
+			Sitemaps []struct {
+				Loc string `xml:"loc"`
+			} `xml:"sitemap"`
+		}
+		if xml.Unmarshal(body, &doc) != nil {
+			return
+		}
+		for _, item := range doc.URLs {
+			add(item.Loc)
+		}
+		if depth == 0 {
+			for _, child := range doc.Sitemaps {
+				if len(links) >= max {
+					return
+				}
+				walk(child.Loc, depth+1)
+			}
+		}
+	}
+	walk(start.String(), 0)
+	if len(links) == 0 {
+		// Pasting the site itself is common; try its default sitemap.
+		fallback := start.Scheme + "://" + start.Host + "/sitemap.xml"
+		if fallback != start.String() {
+			walk(fallback, 0)
+		}
+	}
+	if len(links) == 0 {
+		return nil, errors.New("no page URLs were found in that sitemap")
+	}
+	return links, nil
+}
+
+func fetchRaw(ctx context.Context, link string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "AxiomBot/1.0 (+https://axiom.local)")
+	res, err := httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 300 {
+		return nil, errors.New("sitemap returned " + res.Status)
+	}
+	return io.ReadAll(io.LimitReader(res.Body, 4<<20))
 }
