@@ -96,6 +96,9 @@ func (a *API) publicStream(ctx context.Context, in *publicStreamInput) (*huma.St
 	if len(messages) == 0 || messages[len(messages)-1].Role != "user" {
 		return nil, huma.Error422UnprocessableEntity("Enter a message")
 	}
+	if err := a.checkPublicMessage(ctx, agentID, in.Key, messages[len(messages)-1].Content); err != nil {
+		return nil, err
+	}
 	refs, err := a.references(ctx, agentID, messages[len(messages)-1].Content)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Could not read agent sources", err)

@@ -95,6 +95,9 @@ func (a *API) publicChat(ctx context.Context, in *publicChatInput) (*chatOutput,
 	if len(messages) == 0 || messages[len(messages)-1].Role != "user" {
 		return nil, huma.Error422UnprocessableEntity("Enter a message")
 	}
+	if err := a.checkPublicMessage(ctx, agentID, in.Key, messages[len(messages)-1].Content); err != nil {
+		return nil, err
+	}
 	procs, err := a.activeProcedures(ctx, agentID)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Could not load active procedures", err)
