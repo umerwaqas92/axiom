@@ -1,0 +1,212 @@
+# Axiom — Build Status & Remaining Work
+
+This document tracks what is live in the Chatbase-style Axiom dashboard, what
+still needs external credentials, and what has not been built yet.
+
+Last updated: 30 November 2026
+
+---
+
+## Recently completed
+
+- Workspace shell, auth, onboarding, agent list, sidebar information architecture.
+- Agent build surfaces: Instructions, Data Sources, Suggestions, Actions, Widgets,
+  Procedures, Voice, Guardrails, Missions.
+- Sources: multi-file upload (txt, docx, text-based pdf), multi-Q&A, bulk Q&A,
+  website import, sitemap import, crawl, per-source vectors, edit, resync and links.
+  Raw text is kept in Postgres; embeddings live in Qdrant.
+- Playground and public chat: token streaming over SSE, citations,
+  copy/regenerate/feedback, lead capture.
+- Chat widget: overview/display/deploy tabs, avatar, light/dark theme, launcher
+  position, auto-open, branding, placeholder/footer, suggestions, lead capture,
+  domain allowlist, floating bubble and inline iframe.
+- Analytics, Tests, Conversations, Contacts, Channels (web chat), Integrations
+  (outbound webhooks), Outbound, Helpdesk, Workspace, Usage, Billing, Backstage,
+  Voice, Missions.
+- Conversations: human replies, live takeover, transcript polling.
+- Widget conversations persist in `localStorage` per visitor, including staff
+  replies and takeover state. "Clear" / "New chat" starts a fresh thread.
+- Launcher waits for its saved position and accent color before rendering, so it
+  no longer jumps from bottom-right black to its configured spot.
+- During human takeover the visitor can keep replying; the assistant stays paused
+  and the message lands in the team inbox.
+
+---
+
+## Blocked on credentials
+
+These features are implemented but need provider keys in the API environment.
+
+| Feature | Env vars | Behaviour without keys |
+| --- | --- | --- |
+| Outbound email | `RESEND_API_KEY`, `OUTBOUND_FROM` | Campaigns queue and deliveries stay `pending`; scheduled campaigns still process on time. |
+| Voice calls | `VOICE_PROVIDER_KEY` or `ELEVENLABS_API_KEY` | Voice settings save, but calls cannot be placed and enabling returns 422. |
+| Outbound SMS | No provider wired | SMS campaigns only queue; email is the only real delivery channel. |
+
+---
+
+## Not built yet
+
+### 1. Channels beyond web chat
+
+Only the floating bubble and inline iframe exist today. Missing channel surfaces:
+
+- Help Page (hosted standalone experience)
+- Center Stage (full-focus overlay)
+- Email inbox (agent-owned address, threads, attachments)
+- Phone (Twilio, SIP trunk, 3CX, Genesys)
+- WhatsApp (inbound, templates, catalog, campaigns)
+- Messenger and Instagram DMs
+- Slack (mentions and DMs)
+- Zendesk, Salesforce, Shopify
+- WordPress plugin
+- iOS and Android SDKs
+
+### 2. OAuth and native integrations
+
+The Integrations page is outbound webhooks only. Missing connectors:
+
+- Helpdesk and ticketing: Zendesk, Intercom, Freshdesk, Gorgias, Help Scout,
+  Zoho Desk, HubSpot, Salesforce, Linear
+- Commerce and billing: Shopify, Stripe
+- Messaging: WhatsApp, Messenger, Instagram, Slack
+- Voice: Twilio, SIP trunk, 3CX, Genesys
+- Scheduling: Calendly, Cal.com
+- Automation: Zapier
+- Knowledge: Notion
+
+### 3. Data-source connectors
+
+Live: files, website/crawl/sitemap, text snippet, Q&A.
+
+Marked "Soon" in the UI:
+
+- Add Notion pages
+- Add tickets
+- Add Zendesk macros
+
+### 4. Actions
+
+Live action kinds: `webhook`, `collect_lead`, `widget` (card and form).
+
+Marked "Soon" in the action catalog:
+
+- Human handoff / escalation action (create a ticket or request a person)
+- Stripe
+- Shopify
+- Custom form template (form widgets exist separately under Widgets)
+- Meeting scheduling
+
+### 5. Helpdesk depth
+
+The inbox, human replies and takeover work. Missing:
+
+- Macros
+- CSAT surveys
+- Priority, tags, custom fields and assignment
+- AI summaries attached to escalations
+- Triggers and automations
+- Saved views, filters and export
+- Merging and child tickets
+- Slack threads
+
+### 6. Missions depth
+
+Schedules, background runs, run history and reports work. Missing:
+
+- Approvals before customer-facing steps
+- Outcomes and milestones
+- Signals (contact created, product events, replies)
+- In-app messages for identified contacts
+- Sending hours and per-person / per-company limits
+- Ask-me-when-stuck routing and task creation
+
+### 7. Developer surface
+
+- API keys can be created and revoked, but they do not authenticate any route yet.
+- No public REST API (agents, conversations, messages, sources).
+- No iOS/Android SDKs, MCP server or CLI.
+
+### 8. Account and auth
+
+- Forgot-password is a UI preview; no email is actually sent.
+- SSO buttons are placeholders.
+- No email verification or team invitations by email.
+
+### 9. Billing
+
+- Plan switching and usage limits are internal.
+- No Stripe checkout, invoices or payment methods.
+
+### 10. Analytics
+
+Have: resolution rate, escalation rate, conversation volume, messages, feedback,
+grounded-answer rate, cited sources, channel split, CSV export.
+
+Missing:
+
+- Topic clustering
+- Sentiment trends and drivers
+- Helpdesk volume, response times, CSAT and agent performance
+- Country and action-usage breakdowns
+
+### 11. Widget extras
+
+- File attachments in chat
+- Localization
+- Consent disclaimer
+- Launcher label and custom icon (beyond avatar)
+- Display rules beyond the domain allowlist
+- A/B testing
+- Custom domains
+- Post-chat CSAT
+
+### 12. Per-agent model selection
+
+Temperature is per agent, but the model is a global `LLM_MODEL` environment
+variable. There is no per-agent model picker.
+
+### 13. Escalation notifications
+
+- No email or Slack alert when a conversation is escalated or a visitor asks for
+  a human.
+- Only outbound webhooks fire (`conversation.escalated`, `message.staff`, etc.).
+
+---
+
+## Immediate items
+
+1. Hard-refresh `http://localhost:3000/embed-test.html` once so the browser
+   reloads `chat-bubble.js`; the launcher should appear once, left, in the saved
+   accent color.
+2. Optional cleanup: the Conversations inbox contains test threads such as
+   "hi", "Takeover test 1202" and "Visitor can answer 1210".
+
+---
+
+## Suggested next order
+
+1. Human handoff action plus escalation email/webhook notification — completes
+   the takeover story.
+2. API-key authentication and a small public REST API (agents, conversations,
+   messages) — makes the API keys page real.
+3. Slack or WhatsApp channel — biggest visible channel gap.
+4. Helpdesk macros and CSAT — highest-value helpdesk depth.
+5. Notion or ticket source connector — closes the "Soon" knowledge gaps.
+6. Stripe billing checkout — replaces internal plan switching.
+
+---
+
+## Running locally
+
+| Service | URL |
+| --- | --- |
+| Dashboard | `http://localhost:3000/dashboard` |
+| API | `http://localhost:8080` |
+| Public chat | `http://localhost:3000/chat/97476e19-a654-40da-952e-507976b2fcae` |
+| Embed demo | `http://localhost:3000/embed-test.html` |
+
+- Web: `npm run dev -- --port 3000`
+- API: `make dev` (port 8080), migrations via `make migrate`
+- Public widget calls must send `X-Widget-Host`; an empty allowlist permits all
+  sites.
