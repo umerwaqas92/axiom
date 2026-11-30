@@ -34,6 +34,7 @@ import {
   ShieldCheck,
   Sparkles,
   Target,
+  Mic,
 } from "lucide-react";
 
 import { LogoMark } from "../icons";
@@ -98,6 +99,7 @@ function buildNav(agentId: string) {
       { label: "Suggestions", href: at("sources/suggestions"), icon: Lightbulb },
       { label: "Actions", href: at("actions"), icon: Zap },
       { label: "Procedures", href: at("procedures"), icon: Workflow },
+      { label: "Voice", href: at("voice"), icon: Mic },
       { label: "Missions", href: at("missions"), icon: Target },
       { label: "Guardrails", href: at("guardrails"), icon: ShieldCheck },
     ] as NavItem[],
