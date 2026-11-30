@@ -14,6 +14,14 @@ Screenshots and a 64-second video of the Chatbase-style agent setup flow:
 
 See [`docs/onboarding/`](docs/onboarding/README.md) for every step, the test chat, and the mobile layout.
 
+## Feature gallery
+
+Screenshots and a 73-second dashboard tour of every major product surface:
+
+[![Dashboard](docs/features/dashboard.png)](docs/features/dashboard-tour.mp4)
+
+See [`docs/features/`](docs/features/README.md) for agents, instructions, sources, playground, conversations, analytics, tests, channels, automation, and workspace settings.
+
 ## Structure
 
 ```
