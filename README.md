@@ -6,12 +6,20 @@ An AI customer-experience platform: a marketing site, auth screens, onboarding, 
 - **Dashboard**: shadcn/ui exclusively, themed with Axiom tokens. See the Dashboard UI Rule in `AGENTS.md`.
 - **API**: Go HTTP service with PostgreSQL migrations and cookie-based auth.
 
+## Onboarding walkthrough
+
+Screenshots and a 64-second video of the Chatbase-style agent setup flow:
+
+[![Onboarding walkthrough](docs/onboarding/01-referral.png)](docs/onboarding/onboarding-walkthrough.mp4)
+
+See [`docs/onboarding/`](docs/onboarding/README.md) for every step, the test chat, and the mobile layout.
+
 ## Structure
 
 ```
 web/    Next.js 15 App Router frontend (React 19, TypeScript, Tailwind)
 api/    Go API (cmd/api, cmd/migrate, internal/{auth,agents,...}, migrations)
-docs/   Backend plan and design notes
+docs/   Backend plan, design notes, and onboarding visuals
 ```
 
 ## Run locally
