@@ -119,6 +119,7 @@ type renameAgentInput struct {
 	GetInput
 	Body struct {
 		Name string `json:"name" minLength:"1" maxLength:"80"`
+		Role string `json:"role,omitempty" maxLength:"60"`
 	}
 }
 
@@ -136,7 +137,12 @@ func (a *API) renameAgent(ctx context.Context, in *renameAgentInput) (*getOutput
 		return nil, huma.Error422UnprocessableEntity("Name is required")
 	}
 	agent := &Agent{}
-	err = a.svc.DB.QueryRow(ctx, "update axiom_agents set name=$1 where id=$2 and workspace_id=$3 returning "+columns, name, agentID, workspaceID).
+	err = a.svc.DB.QueryRow(ctx,
+		`update axiom_agents
+		 set name=$1, role=coalesce(nullif($2,''), role)
+		 where id=$3 and workspace_id=$4
+		 returning `+columns,
+		name, strings.TrimSpace(in.Body.Role), agentID, workspaceID).
 		Scan(&agent.ID, &agent.WorkspaceID, &agent.Name, &agent.Role, &agent.Status, &agent.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, huma.Error404NotFound("Agent not found")
