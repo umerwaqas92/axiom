@@ -101,6 +101,15 @@ func (a *API) publicStream(ctx context.Context, in *publicStreamInput) (*huma.St
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Could not load chat", err)
 	}
+	if in.Body.ConversationID != nil {
+		var status string
+		err = a.svc.DB.QueryRow(ctx, `select c.status from axiom_conversations c
+ join axiom_agent_chat_links l on l.agent_id=c.agent_id
+ where l.public_key=$1 and c.id=$2`, in.Key, *in.Body.ConversationID).Scan(&status)
+		if err == nil && status == "escalated" {
+			return nil, huma.Error409Conflict("A teammate has taken over this chat.")
+		}
+	}
 	messages := in.Body.Messages
 	if len(messages) == 0 || messages[len(messages)-1].Role != "user" {
 		return nil, huma.Error422UnprocessableEntity("Enter a message")

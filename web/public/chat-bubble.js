@@ -46,6 +46,7 @@
   panel.title = "Support chat";
 
   let avatarURL = "";
+  let panelSrc = chat.href;
 
   function paint() {
     launcher.replaceChildren();
@@ -65,7 +66,7 @@
 
   function open() {
     panel.hidden = false;
-    if (!panel.hasAttribute("src")) panel.src = chat.href;
+    if (!panel.hasAttribute("src")) panel.src = panelSrc;
     launcher.setAttribute("aria-expanded", "true");
     launcher.setAttribute("aria-label", "Close chat");
     paint();
@@ -91,6 +92,9 @@
       if (config.bubble_position === "left") host.dataset.position = "left";
       if (config.accent_color) launcher.style.background = config.accent_color;
       if (config.theme === "dark") panel.style.background = "#0F1115";
+      const themed = new URL(chat.href);
+      themed.searchParams.set("theme", config.theme === "dark" ? "dark" : "light");
+      panelSrc = themed.toString();
       if (config.avatar) avatarURL = config.avatar;
       if (config.title) launcher.setAttribute("aria-label", `Open ${config.title}`);
       paint();

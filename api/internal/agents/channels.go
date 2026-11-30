@@ -99,11 +99,12 @@ type publicStaffMessage struct {
 type publicStaffMessagesOutput struct {
 	Body struct {
 		Messages []publicStaffMessage `json:"messages"`
+		Status   string               `json:"status"`
 	}
 }
 
 // publicStaffMessages lets the widget poll for replies a teammate sent from
-// the Helpdesk inbox.
+// the Helpdesk inbox or the agent's Conversations page.
 func (a *API) publicStaffMessages(ctx context.Context, in *publicStaffMessagesInput) (*publicStaffMessagesOutput, error) {
 	if err := a.checkWidgetDomain(ctx, in.Key, in.WidgetHost); err != nil {
 		return nil, err
@@ -121,8 +122,16 @@ func (a *API) publicStaffMessages(ctx context.Context, in *publicStaffMessagesIn
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Could not read replies", err)
 	}
+	var status string
+	err = a.svc.DB.QueryRow(ctx, `select c.status from axiom_conversations c
+ join axiom_agent_chat_links l on l.agent_id=c.agent_id
+ where l.public_key=$1 and c.id=$2`, in.Key, in.ConversationID).Scan(&status)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, huma.Error500InternalServerError("Could not read the conversation", err)
+	}
 	out := &publicStaffMessagesOutput{}
 	out.Body.Messages = items
+	out.Body.Status = status
 	return out, nil
 }
 

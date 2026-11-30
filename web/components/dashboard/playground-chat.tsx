@@ -38,6 +38,14 @@ type Message = {
   widgets?: ChatWidget[];
 };
 
+type StoredChat = {
+  messages: Message[];
+  conversationID?: string;
+  visitor?: { name: string; email: string };
+  staffLast?: number;
+  human?: boolean;
+};
+
 const defaultSuggestions = [
   "Where is my order?",
   "What is your return policy?",
@@ -108,11 +116,50 @@ export function AgentChat({
   const [leadEmail, setLeadEmail] = useState("");
   const [copied, setCopied] = useState<number>();
   const [sourcesOpen, setSourcesOpen] = useState<ChatSource[]>();
+  const [human, setHuman] = useState(false);
   const dark = theme === "dark";
   const widgetHeaders: Record<string, string> = widgetHost ? { "X-Widget-Host": widgetHost } : {};
   const scroller = useRef<HTMLDivElement>(null);
   const staffLast = useRef(0);
   const leadKey = publicLink && streamPath ? `axiom:visitor:${streamPath}` : "";
+  const historyKey = publicLink && streamPath ? `axiom:chat:${streamPath}` : "";
+
+  // Restore the visitor's saved widget conversation (messages + thread id).
+  useEffect(() => {
+    if (!historyKey) return;
+    try {
+      const raw = window.localStorage.getItem(historyKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as StoredChat;
+      const restored = (saved.messages ?? []).filter(
+        (message) => message.content.trim() || message.role === "user"
+      );
+      if (restored.length) setMessages(restored);
+      if (saved.conversationID) setConversationID(saved.conversationID);
+      if (saved.visitor?.email) setVisitor(saved.visitor);
+      if (saved.staffLast) staffLast.current = saved.staffLast;
+      if (saved.human) setHuman(true);
+    } catch {
+      // A corrupt entry is treated as a fresh chat.
+    }
+  }, [historyKey]);
+
+  // Persist every finished turn so a reload keeps the same conversation.
+  useEffect(() => {
+    if (!historyKey || busy) return;
+    try {
+      const payload: StoredChat = {
+        messages: messages.filter((message) => message.content.trim() || message.role === "user"),
+        conversationID,
+        visitor,
+        staffLast: staffLast.current,
+        human,
+      };
+      window.localStorage.setItem(historyKey, JSON.stringify(payload));
+    } catch {
+      // Storage can be unavailable in private modes; the chat still works.
+    }
+  }, [historyKey, messages, conversationID, visitor, busy, human]);
 
   // Remember a returning visitor so the lead form does not gate every reload.
   useEffect(() => {
@@ -145,7 +192,9 @@ export function AgentChat({
         if (!res.ok || stopped) return;
         const data = (await res.json()) as {
           messages?: { id: number; content: string; author: string }[];
+          status?: string;
         };
+        if (data.status === "escalated") setHuman(true);
         const incoming = (data.messages ?? []).filter((item) => item.id > staffLast.current);
         if (incoming.length === 0) return;
         staffLast.current = Math.max(...incoming.map((item) => item.id));
@@ -172,7 +221,7 @@ export function AgentChat({
   const needsLead = publicLink && leadCapture && !visitor;
 
   async function request(turns: Message[], replaceFrom?: number) {
-    if (!streamPath || busy) return;
+    if (!streamPath || busy || human) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -222,7 +271,7 @@ export function AgentChat({
 
   function submit(text: string) {
     const content = text.trim();
-    if (!content || busy || needsLead) return;
+    if (!content || busy || needsLead || human) return;
     setDraft("");
     void request([...messages, { role: "user", content }]);
   }
@@ -272,6 +321,13 @@ export function AgentChat({
     setError("");
     setNotice("");
     setDraft("");
+    setHuman(false);
+    staffLast.current = 0;
+    try {
+      if (historyKey) window.localStorage.removeItem(historyKey);
+    } catch {
+      // Ignore storage failures.
+    }
   }
 
   const empty = messages.length === 0;
@@ -618,6 +674,19 @@ export function AgentChat({
         )}
       </div>
 
+      {human && (
+        <p
+          className={cn(
+            "border-t px-3 py-2 text-center text-[10px]",
+            dark
+              ? "border-white/10 bg-white/5 text-white/70"
+              : "border-ink-200/70 bg-ink-50 text-ink-600"
+          )}
+        >
+          A teammate has joined this chat. Assistant replies are paused.
+        </p>
+      )}
+
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -630,9 +699,11 @@ export function AgentChat({
       >
         <Input
           aria-label="Message"
-          placeholder={needsLead ? "Enter your details to start" : placeholder}
+          placeholder={
+            human ? "A teammate will reply here" : needsLead ? "Enter your details to start" : placeholder
+          }
           maxLength={publicLink ? 2000 : 16000}
-          disabled={busy || needsLead}
+          disabled={busy || needsLead || human}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           className={cn(
@@ -645,7 +716,7 @@ export function AgentChat({
           type="submit"
           size="icon"
           aria-label="Send message"
-          disabled={busy || needsLead || !streamPath || !draft.trim()}
+          disabled={busy || needsLead || human || !streamPath || !draft.trim()}
           className="h-9 w-9 shrink-0 text-white"
           style={{ backgroundColor: accent }}
         >
