@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Northwind store · embed test</title>
+    <style>
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: #f7f6f2;
+        color: #0b0b0e;
+      }
+      header {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 18px 32px; border-bottom: 1px solid #e6e5df; background: #fff;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -0.02em; }
+      .mark {
+        display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
+        background: #0b0b0e; color: #fff; font-size: 13px;
+      }
+      nav { display: flex; gap: 22px; font-size: 13px; color: #5b5b52; }
+      main { max-width: 980px; margin: 0 auto; padding: 56px 24px 80px; }
+      .eyebrow { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #85857a; }
+      h1 { font-size: 40px; line-height: 1.05; letter-spacing: -0.04em; margin: 10px 0 12px; }
+      p.lead { color: #5b5b52; max-width: 560px; line-height: 1.6; font-size: 15px; }
+      .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 36px; }
+      .card {
+        background: #fff; border: 1px solid #e6e5df; border-radius: 16px; padding: 18px;
+        box-shadow: 0 20px 40px -36px rgba(11, 11, 14, 0.5);
+      }
+      .thumb { height: 96px; border-radius: 10px; background: linear-gradient(135deg, #e8edff, #d6defc); margin-bottom: 12px; }
+      .card h3 { font-size: 13px; margin: 0 0 4px; }
+      .card p { font-size: 11.5px; color: #85857a; margin: 0; }
+      .inline { margin-top: 48px; padding-top: 28px; border-top: 1px solid #e6e5df; }
+      .inline h2 { font-size: 16px; margin: 0 0 6px; }
+      .inline p { font-size: 12px; color: #85857a; margin: 0 0 16px; }
+      iframe { width: 100%; max-width: 420px; height: 560px; border: 1px solid #e6e5df; border-radius: 16px; background: #fff; }
+      .note { margin-top: 48px; font-size: 11px; color: #85857a; line-height: 1.7; }
+      code { background: #fff; border: 1px solid #e6e5df; border-radius: 6px; padding: 1px 5px; font-size: 10.5px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><span class="mark">N</span> Northwind</div>
+      <nav><span>Shop</span><span>Shipping</span><span>Returns</span><span>Support</span></nav>
+    </header>
+    <main>
+      <p class="eyebrow">Demo storefront</p>
+      <h1>Gear that keeps up<br />with your week.</h1>
+      <p class="lead">
+        This page exists to test the Axiom embeddable chat widget. The floating bubble is loaded by
+        <code>chat-bubble.js</code> and the inline version uses the iframe snippet.
+      </p>
+      <div class="cards">
+        <div class="card"><div class="thumb"></div><h3>Weekender pack</h3><p>Water-resistant · 24L</p></div>
+        <div class="card"><div class="thumb"></div><h3>Trail bottle</h3><p>Insulated · 750ml</p></div>
+        <div class="card"><div class="thumb"></div><h3>Field notebook</h3><p>Dot grid · 160 pages</p></div>
+      </div>
+
+      <section class="inline">
+        <h2>Inline embed</h2>
+        <p>The same agent rendered with the iframe snippet, for support pages.</p>
+        <iframe
+          src="/chat/97476e19-a654-40da-952e-507976b2fcae"
+          title="Northwind support chat"
+          loading="lazy"
+        ></iframe>
+      </section>
+
+      <p class="note">
+        Floating bubble: <code>&lt;script async src="/chat-bubble.js" data-chat="/chat/97476e19-a654-40da-952e-507976b2fcae"&gt;&lt;/script&gt;</code><br />
+        The widget reports this page's host (<code>localhost:3000</code>) to the API so the domain
+        allowlist applies. Remove <code>localhost</code> from the widget's allowed domains and reload to
+        see the block.
+      </p>
+    </main>
+    <script async src="/chat-bubble.js" data-chat="/chat/97476e19-a654-40da-952e-507976b2fcae"></script>
+  </body>
+</html>

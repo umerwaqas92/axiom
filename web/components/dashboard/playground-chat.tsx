@@ -112,6 +112,20 @@ export function AgentChat({
   const widgetHeaders: Record<string, string> = widgetHost ? { "X-Widget-Host": widgetHost } : {};
   const scroller = useRef<HTMLDivElement>(null);
   const staffLast = useRef(0);
+  const leadKey = publicLink && streamPath ? `axiom:visitor:${streamPath}` : "";
+
+  // Remember a returning visitor so the lead form does not gate every reload.
+  useEffect(() => {
+    if (!leadKey) return;
+    try {
+      const raw = window.localStorage.getItem(leadKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { name?: string; email?: string };
+      if (saved?.email) setVisitor({ name: saved.name ?? "", email: saved.email });
+    } catch {
+      // Storage can be unavailable in private modes; the form simply shows again.
+    }
+  }, [leadKey]);
 
   useEffect(() => {
     const node = scroller.current;
@@ -265,8 +279,10 @@ export function AgentChat({
   return (
     <section
       className={cn(
-        "flex h-[min(78vh,720px)] min-h-[440px] flex-col overflow-hidden rounded-2xl border shadow-soft",
-        dark ? "border-ink-800 bg-[#0F1115]" : "border-ink-200/80 bg-white"
+        "flex flex-col overflow-hidden",
+        publicLink ? "h-full min-h-0" : "h-[min(78vh,720px)] min-h-[440px] rounded-2xl border shadow-soft",
+        dark ? "bg-[#0F1115]" : "bg-white",
+        !publicLink && (dark ? "border-ink-800" : "border-ink-200/80")
       )}
     >
       <header
@@ -291,7 +307,7 @@ export function AgentChat({
             <h2 className={cn("text-[12px] font-medium leading-tight", dark && "text-white")}>
               {title}
             </h2>
-            <p className="text-[9.5px] text-ink-400">
+            <p className={cn("text-[10px]", dark ? "text-white/70" : "text-ink-400")}>
               {publicLink ? "Live agent" : "Draft configuration · not live"}
             </p>
           </div>
@@ -301,7 +317,10 @@ export function AgentChat({
             variant="ghost"
             size="sm"
             onClick={reset}
-            className="h-7 gap-1 px-2 text-[10px] text-ink-500"
+            className={cn(
+              "h-7 gap-1 px-2 text-[10px] text-ink-500",
+              dark && "text-white/60 hover:bg-white/5 hover:text-white"
+            )}
           >
             <RotateCcw className="h-3 w-3" /> Clear
           </Button>
@@ -348,7 +367,9 @@ export function AgentChat({
                     onClick={() => submit(prompt)}
                     className={cn(
                       "h-auto rounded-full px-2.5 py-1 text-[10px] font-normal",
-                      dark ? "border-white/15 text-white/70 hover:bg-white/5" : "text-ink-600"
+                      dark
+                        ? "border-white/15 bg-transparent text-white/70 hover:bg-white/10 hover:text-white"
+                        : "text-ink-600"
                     )}
                   >
                     {prompt}
@@ -360,7 +381,13 @@ export function AgentChat({
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
-                  setVisitor({ name: leadName.trim(), email: leadEmail.trim() });
+                  const next = { name: leadName.trim(), email: leadEmail.trim() };
+                  setVisitor(next);
+                  try {
+                    if (leadKey) window.localStorage.setItem(leadKey, JSON.stringify(next));
+                  } catch {
+                    // Ignore storage failures; the visitor still applies for this session.
+                  }
                 }}
                 className={cn(
                   "mx-auto w-full max-w-[300px] space-y-2 rounded-xl border p-3 text-left",
@@ -379,7 +406,10 @@ export function AgentChat({
                     required
                     value={leadName}
                     onChange={(event) => setLeadName(event.target.value)}
-                    className="h-8 text-[11px]"
+                    className={cn(
+                      "h-8 text-[11px]",
+                      dark && "border-white/10 bg-white/5 text-white placeholder:text-white/40"
+                    )}
                   />
                 </div>
                 <div className="space-y-1">
@@ -392,7 +422,10 @@ export function AgentChat({
                     required
                     value={leadEmail}
                     onChange={(event) => setLeadEmail(event.target.value)}
-                    className="h-8 text-[11px]"
+                    className={cn(
+                      "h-8 text-[11px]",
+                      dark && "border-white/10 bg-white/5 text-white placeholder:text-white/40"
+                    )}
                   />
                 </div>
                 <Button
@@ -456,7 +489,12 @@ export function AgentChat({
                         variant="outline"
                         size="sm"
                         onClick={() => setSourcesOpen(message.sources)}
-                        className="h-6 gap-1 rounded-full px-2 text-[9.5px] text-ink-500"
+                        className={cn(
+                          "h-6 gap-1 rounded-full px-2 text-[9.5px]",
+                          dark
+                            ? "border-white/15 bg-transparent text-white/60 hover:bg-white/10 hover:text-white"
+                            : "text-ink-500"
+                        )}
                       >
                         <BookOpen className="h-2.5 w-2.5" /> {message.sources.length} source
                         {message.sources.length === 1 ? "" : "s"}
@@ -467,7 +505,12 @@ export function AgentChat({
                       size="icon"
                       aria-label="Copy reply"
                       onClick={() => void copy(message, index)}
-                      className="h-6 w-6 text-ink-400 hover:text-ink-700"
+                      className={cn(
+                        "h-6 w-6",
+                        dark
+                          ? "text-white/60 hover:bg-white/5 hover:text-white"
+                          : "text-ink-400 hover:text-ink-700"
+                      )}
                     >
                       {copied === index ? (
                         <Check className="h-3 w-3" />
@@ -481,7 +524,12 @@ export function AgentChat({
                         size="icon"
                         aria-label="Regenerate reply"
                         onClick={regenerate}
-                        className="h-6 w-6 text-ink-400 hover:text-ink-700"
+                        className={cn(
+                        "h-6 w-6",
+                        dark
+                          ? "text-white/60 hover:bg-white/5 hover:text-white"
+                          : "text-ink-400 hover:text-ink-700"
+                      )}
                       >
                         <RotateCcw className="h-3 w-3" />
                       </Button>
@@ -494,8 +542,13 @@ export function AgentChat({
                           aria-label="Good reply"
                           onClick={() => void feedback(message, "up")}
                           className={cn(
-                            "h-6 w-6 hover:text-ink-700",
-                            message.feedback === "up" ? "text-emerald-600" : "text-ink-400"
+                            "h-6 w-6",
+                            dark ? "hover:bg-white/5 hover:text-white" : "hover:text-ink-700",
+                            message.feedback === "up"
+                              ? "text-emerald-600"
+                              : dark
+                              ? "text-white/60"
+                              : "text-ink-400"
                           )}
                         >
                           <ThumbsUp className="h-3 w-3" />
@@ -506,8 +559,13 @@ export function AgentChat({
                           aria-label="Bad reply"
                           onClick={() => void feedback(message, "down")}
                           className={cn(
-                            "h-6 w-6 hover:text-ink-700",
-                            message.feedback === "down" ? "text-red-600" : "text-ink-400"
+                            "h-6 w-6",
+                            dark ? "hover:bg-white/5 hover:text-white" : "hover:text-ink-700",
+                            message.feedback === "down"
+                              ? "text-red-600"
+                              : dark
+                              ? "text-white/60"
+                              : "text-ink-400"
                           )}
                         >
                           <ThumbsDown className="h-3 w-3" />
@@ -539,10 +597,22 @@ export function AgentChat({
           );
         })}
 
-        {notice && <p className="text-center text-[9.5px] text-ink-400">{notice}</p>}
+        {notice && (
+          <p className={cn("text-center text-[9.5px]", dark ? "text-white/60" : "text-ink-400")}>
+            {notice}
+          </p>
+        )}
 
         {error && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[10.5px] text-red-700">
+          <p
+            role="alert"
+            className={cn(
+              "rounded-lg border px-3 py-2 text-[10.5px]",
+              dark
+                ? "border-red-500/30 bg-red-500/10 text-red-300"
+                : "border-red-200 bg-red-50 text-red-700"
+            )}
+          >
             {error}
           </p>
         )}
@@ -567,7 +637,8 @@ export function AgentChat({
           onChange={(e) => setDraft(e.target.value)}
           className={cn(
             "h-9 min-w-0 flex-1 rounded-lg text-[11.5px]",
-            dark && "border-white/10 bg-white/5 text-white placeholder:text-white/40"
+            dark &&
+              "border-white/10 bg-white/5 text-white placeholder:text-white/40 disabled:opacity-100"
           )}
         />
         <Button
@@ -584,8 +655,14 @@ export function AgentChat({
 
       {publicLink && (footer || showBranding) && (
         <div className="space-y-0.5 pb-2 text-center">
-          {footer && <p className="text-[9px] text-ink-400">{footer}</p>}
-          {showBranding && <p className="text-[9px] text-ink-400">Powered by Axiom</p>}
+          {footer && (
+            <p className={cn("text-[10px]", dark ? "text-white/60" : "text-ink-400")}>{footer}</p>
+          )}
+          {showBranding && (
+            <p className={cn("text-[10px]", dark ? "text-white/60" : "text-ink-400")}>
+              Powered by Axiom
+            </p>
+          )}
         </div>
       )}
 

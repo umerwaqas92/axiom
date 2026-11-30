@@ -58,10 +58,18 @@ export default function ChatPage() {
     };
   }, [key]);
 
+  const dark = config?.theme === "dark";
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-4 py-10">
+    <main
+      className={
+        config
+          ? `flex h-screen w-full flex-col overflow-hidden ${dark ? "bg-[#0F1115]" : "bg-[#FCFCFA]"}`
+          : "mx-auto flex min-h-screen max-w-xl flex-col justify-center px-4 py-10"
+      }
+    >
       {error && (
-        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <p role="alert" className="m-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
         </p>
       )}
