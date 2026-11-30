@@ -80,25 +80,36 @@
   launcher.addEventListener("click", () => (panel.hidden ? open() : close()));
   paint();
   root.append(styles, panel, launcher);
+  host.style.display = "none";
   document.body.append(host);
 
+  // Keep the launcher invisible until its saved position and color arrive, so
+  // it never jumps from the default bottom-right black bubble to its real spot.
+  let revealed = false;
+  function reveal() {
+    if (revealed) return;
+    revealed = true;
+    host.style.display = "";
+  }
   // Match the configured branding, theme, position, and auto-open delay.
   fetch(new URL(`/api/v1/chat/${key}/widget`, chat.origin), {
     headers: { "X-Widget-Host": window.location.host },
   })
     .then((res) => (res.ok ? res.json() : null))
     .then((config) => {
-      if (!config) return;
-      if (config.bubble_position === "left") host.dataset.position = "left";
-      if (config.accent_color) launcher.style.background = config.accent_color;
-      if (config.theme === "dark") panel.style.background = "#0F1115";
-      const themed = new URL(chat.href);
-      themed.searchParams.set("theme", config.theme === "dark" ? "dark" : "light");
-      panelSrc = themed.toString();
-      if (config.avatar) avatarURL = config.avatar;
-      if (config.title) launcher.setAttribute("aria-label", `Open ${config.title}`);
-      paint();
-      if (config.auto_open > 0) window.setTimeout(open, config.auto_open * 1000);
+      if (config) {
+        if (config.bubble_position === "left") host.dataset.position = "left";
+        if (config.accent_color) launcher.style.background = config.accent_color;
+        if (config.theme === "dark") panel.style.background = "#0F1115";
+        const themed = new URL(chat.href);
+        themed.searchParams.set("theme", config.theme === "dark" ? "dark" : "light");
+        panelSrc = themed.toString();
+        if (config.avatar) avatarURL = config.avatar;
+        if (config.title) launcher.setAttribute("aria-label", `Open ${config.title}`);
+        paint();
+      }
+      reveal();
+      if (config && config.auto_open > 0) window.setTimeout(open, config.auto_open * 1000);
     })
-    .catch(() => {});
+    .catch(() => reveal());
 })();
