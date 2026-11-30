@@ -218,22 +218,21 @@ func (s *Service) Logout(ctx context.Context, raw string) error {
 	return err
 }
 
-// SessionUser resolves a raw session token to its user.
+// SessionUser resolves a raw session token to its user in one round trip.
 func (s *Service) SessionUser(ctx context.Context, raw string) (*User, error) {
 	if raw == "" {
 		return nil, ErrNoSession
 	}
 
 	u := &User{}
-	var sessionID uuid.UUID
 	err := s.DB.QueryRow(ctx,
-		`select u.id, u.email, u.name, u.created_at, s.id
+		`select u.id, u.email, u.name, u.created_at
 		   from axiom_sessions s
 		   join axiom_users u on u.id = s.user_id
 		  where s.token_hash = $1
 		    and s.revoked_at is null
 		    and s.expires_at > now()`,
-		hashToken(raw)).Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt, &sessionID)
+		hashToken(raw)).Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNoSession
 	}
@@ -241,8 +240,37 @@ func (s *Service) SessionUser(ctx context.Context, raw string) (*User, error) {
 		return nil, err
 	}
 
-	_, _ = s.DB.Exec(ctx, `update axiom_sessions set last_seen_at = now() where id = $1`, sessionID)
 	return u, nil
+}
+
+// UserWithRole resolves the session and the caller's role in one round trip.
+// Handlers on the hot path use this instead of SessionUser + Role.
+func (s *Service) UserWithRole(ctx context.Context, raw string, workspaceID uuid.UUID) (*User, string, error) {
+	if raw == "" {
+		return nil, "", ErrNoSession
+	}
+
+	u := &User{}
+	var role string
+	err := s.DB.QueryRow(ctx,
+		`select u.id, u.email, u.name, u.created_at, coalesce(m.role, '')
+		   from axiom_sessions s
+		   join axiom_users u on u.id = s.user_id
+		   left join axiom_members m on m.user_id = u.id and m.workspace_id = $2
+		  where s.token_hash = $1
+		    and s.revoked_at is null
+		    and s.expires_at > now()`,
+		hashToken(raw), workspaceID).Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt, &role)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, "", ErrNoSession
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	if role == "" {
+		return nil, "", ErrNotMember
+	}
+	return u, role, nil
 }
 
 // Role returns the member's role, or ErrNotMember when they do not belong
@@ -259,30 +287,48 @@ func (s *Service) Role(ctx context.Context, userID, workspaceID uuid.UUID) (stri
 }
 
 func (s *Service) CurrentUser(ctx context.Context, raw string) (*User, []Workspace, error) {
-	u, err := s.SessionUser(ctx, raw)
-	if err != nil {
-		return nil, nil, err
+	if raw == "" {
+		return nil, nil, ErrNoSession
 	}
 
+	// One round trip returns the user together with every workspace they
+	// belong to, so /v1/auth/me does not chain two queries.
 	rows, err := s.DB.Query(ctx,
-		`select w.id, w.name, w.slug, w.plan, m.role
-		   from axiom_members m
-		   join axiom_workspaces w on w.id = m.workspace_id
-		  where m.user_id = $1
+		`select u.id, u.email, u.name, u.created_at,
+		        coalesce(w.id, '00000000-0000-0000-0000-000000000000'::uuid),
+		        coalesce(w.name, ''), coalesce(w.slug, ''), coalesce(w.plan, ''), coalesce(m.role, '')
+		   from axiom_sessions s
+		   join axiom_users u on u.id = s.user_id
+		   left join axiom_members m on m.user_id = u.id
+		   left join axiom_workspaces w on w.id = m.workspace_id
+		  where s.token_hash = $1
+		    and s.revoked_at is null
+		    and s.expires_at > now()
 		  order by m.created_at`,
-		u.ID)
+		hashToken(raw))
 	if err != nil {
 		return nil, nil, err
 	}
 	defer rows.Close()
 
+	var user *User
 	var out []Workspace
 	for rows.Next() {
+		u := User{}
 		var w Workspace
-		if err := rows.Scan(&w.ID, &w.Name, &w.Slug, &w.Plan, &w.Role); err != nil {
+		if err := rows.Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt, &w.ID, &w.Name, &w.Slug, &w.Plan, &w.Role); err != nil {
 			return nil, nil, err
 		}
-		out = append(out, w)
+		user = &u
+		if w.ID != uuid.Nil {
+			out = append(out, w)
+		}
 	}
-	return u, out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	if user == nil {
+		return nil, nil, ErrNoSession
+	}
+	return user, out, nil
 }

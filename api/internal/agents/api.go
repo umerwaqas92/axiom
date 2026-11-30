@@ -112,26 +112,21 @@ type createOutput struct {
 	Body Agent
 }
 
-// memberRole resolves the workspace and the caller's role in it.
+// memberRole resolves the workspace and the caller's role in it with one query.
 func (a *API) memberRole(ctx context.Context, session, workspaceID string) (uuid.UUID, string, error) {
 	wsID, err := uuid.Parse(workspaceID)
 	if err != nil {
 		return uuid.Nil, "", huma.Error422UnprocessableEntity("Invalid workspace id")
 	}
 
-	user, err := a.auth.SessionUser(ctx, session)
+	_, role, err := a.auth.UserWithRole(ctx, session, wsID)
 	if errors.Is(err, auth.ErrNoSession) {
 		return uuid.Nil, "", huma.Error401Unauthorized("Not signed in")
 	}
-	if err != nil {
-		return uuid.Nil, "", huma.Error500InternalServerError("Could not verify your session", err)
+	if errors.Is(err, auth.ErrNotMember) {
+		return uuid.Nil, "", huma.Error403Forbidden("You do not have access to this workspace")
 	}
-
-	role, err := a.auth.Role(ctx, user.ID, wsID)
 	if err != nil {
-		if errors.Is(err, auth.ErrNotMember) {
-			return uuid.Nil, "", huma.Error403Forbidden("You do not have access to this workspace")
-		}
 		return uuid.Nil, "", huma.Error500InternalServerError("Could not verify workspace access", err)
 	}
 	return wsID, role, nil

@@ -14,8 +14,8 @@ func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg.MaxConns = 10
-	cfg.MinConns = 1
+	cfg.MaxConns = 25
+	cfg.MinConns = 2
 	cfg.MaxConnLifetime = time.Hour
 	cfg.ConnConfig.RuntimeParams["application_name"] = "axiom-api"
 

@@ -88,20 +88,16 @@ func (a *API) registerWorkspace(api huma.API) {
 	huma.Register(api, huma.Operation{OperationID: "remove-member", Method: http.MethodDelete, Path: path + "/members/{userID}"}, a.removeMember)
 }
 
-// context resolves the signed-in user and their workspace role.
+// context resolves the signed-in user and their workspace role in one query.
 func (a *API) workspaceContext(ctx context.Context, session, workspaceID string) (uuid.UUID, User, string, error) {
 	wsID, err := uuid.Parse(workspaceID)
 	if err != nil {
 		return uuid.Nil, User{}, "", huma.Error422UnprocessableEntity("Invalid workspace id")
 	}
-	user, err := a.svc.SessionUser(ctx, session)
+	user, role, err := a.svc.UserWithRole(ctx, session, wsID)
 	if errors.Is(err, ErrNoSession) {
 		return uuid.Nil, User{}, "", huma.Error401Unauthorized("Not signed in")
 	}
-	if err != nil {
-		return uuid.Nil, User{}, "", huma.Error500InternalServerError("Could not verify your session", err)
-	}
-	role, err := a.svc.Role(ctx, user.ID, wsID)
 	if errors.Is(err, ErrNotMember) {
 		return uuid.Nil, User{}, "", huma.Error403Forbidden("You do not have access to this workspace")
 	}
