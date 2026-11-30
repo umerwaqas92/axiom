@@ -26,6 +26,7 @@ type streamEvent struct {
 	Sources        []chatSource     `json:"sources,omitempty"`
 	Widgets        []chatWidgetView `json:"widgets,omitempty"`
 	Detail         string           `json:"detail,omitempty"`
+	Paused         bool             `json:"paused,omitempty"`
 }
 
 type streamChatInput struct {
@@ -101,18 +102,35 @@ func (a *API) publicStream(ctx context.Context, in *publicStreamInput) (*huma.St
 	if err != nil {
 		return nil, huma.Error500InternalServerError("Could not load chat", err)
 	}
+	messages := in.Body.Messages
+	if len(messages) == 0 || messages[len(messages)-1].Role != "user" {
+		return nil, huma.Error422UnprocessableEntity("Enter a message")
+	}
 	if in.Body.ConversationID != nil {
 		var status string
 		err = a.svc.DB.QueryRow(ctx, `select c.status from axiom_conversations c
  join axiom_agent_chat_links l on l.agent_id=c.agent_id
  where l.public_key=$1 and c.id=$2`, in.Key, *in.Body.ConversationID).Scan(&status)
 		if err == nil && status == "escalated" {
-			return nil, huma.Error409Conflict("A teammate has taken over this chat.")
+			// A teammate has taken over. Keep the visitor's message for the
+			// human inbox instead of calling the model.
+			content := strings.TrimSpace(messages[len(messages)-1].Content)
+			if _, err := a.svc.DB.Exec(ctx, `insert into axiom_conversation_messages(conversation_id,role,content) values($1,'user',$2)`, *in.Body.ConversationID, content); err != nil {
+				return nil, huma.Error500InternalServerError("Could not send your message", err)
+			}
+			_, _ = a.svc.DB.Exec(ctx, `update axiom_conversations set updated_at=now() where id=$1`, *in.Body.ConversationID)
+			conversationID := in.Body.ConversationID.String()
+			return &huma.StreamResponse{Body: func(hctx huma.Context) {
+				hctx.SetHeader("Content-Type", "text/event-stream")
+				hctx.SetHeader("Cache-Control", "no-cache")
+				hctx.SetStatus(http.StatusOK)
+				w := hctx.BodyWriter()
+				_, _ = fmt.Fprintf(w, "data: %s\n\n", fmt.Sprintf(`{"type":"done","conversation_id":%q,"paused":true}`, conversationID))
+				if flusher, ok := w.(http.Flusher); ok {
+					flusher.Flush()
+				}
+			}}, nil
 		}
-	}
-	messages := in.Body.Messages
-	if len(messages) == 0 || messages[len(messages)-1].Role != "user" {
-		return nil, huma.Error422UnprocessableEntity("Enter a message")
 	}
 	if err := a.checkPublicMessage(ctx, agentID, in.Key, messages[len(messages)-1].Content); err != nil {
 		return nil, err

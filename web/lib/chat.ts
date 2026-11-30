@@ -26,6 +26,7 @@ export type StreamDone = {
   messageID: string;
   sources: ChatSource[];
   widgets: ChatWidget[];
+  paused: boolean;
 };
 
 type StreamEvent = {
@@ -36,6 +37,7 @@ type StreamEvent = {
   sources?: ChatSource[];
   widgets?: ChatWidget[];
   detail?: string;
+  paused?: boolean;
 };
 
 /**
@@ -92,6 +94,7 @@ export async function streamChat(
           messageID: event.message_id ?? "",
           sources: event.sources ?? [],
           widgets: event.widgets ?? [],
+          paused: event.paused ?? false,
         };
       }
     }

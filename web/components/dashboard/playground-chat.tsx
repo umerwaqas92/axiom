@@ -194,7 +194,7 @@ export function AgentChat({
           messages?: { id: number; content: string; author: string }[];
           status?: string;
         };
-        if (data.status === "escalated") setHuman(true);
+        if (data.status) setHuman(data.status === "escalated");
         const incoming = (data.messages ?? []).filter((item) => item.id > staffLast.current);
         if (incoming.length === 0) return;
         staffLast.current = Math.max(...incoming.map((item) => item.id));
@@ -221,7 +221,7 @@ export function AgentChat({
   const needsLead = publicLink && leadCapture && !visitor;
 
   async function request(turns: Message[], replaceFrom?: number) {
-    if (!streamPath || busy || human) return;
+    if (!streamPath || busy) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -233,7 +233,7 @@ export function AgentChat({
         streamPath,
         {
           messages: history
-            .filter((message) => message.content.trim())
+            .filter((message) => message.content.trim() && message.role !== "staff")
             .slice(publicLink ? -5 : -23)
             .map(({ role, content }) => ({ role, content })),
           conversation_id: conversationID,
@@ -250,6 +250,17 @@ export function AgentChat({
         widgetHeaders
       );
       setConversationID(result.conversationID);
+      if (result.paused) {
+        setHuman(true);
+        setMessages((current) => {
+          const copy = [...current];
+          const last = copy[copy.length - 1];
+          if (last?.role === "assistant" && !last.content) copy.pop();
+          return copy;
+        });
+        setNotice("Message sent to the support team.");
+        return;
+      }
       setMessages((current) => {
         const copy = [...current];
         const last = copy[copy.length - 1];
@@ -271,7 +282,7 @@ export function AgentChat({
 
   function submit(text: string) {
     const content = text.trim();
-    if (!content || busy || needsLead || human) return;
+    if (!content || busy || needsLead) return;
     setDraft("");
     void request([...messages, { role: "user", content }]);
   }
@@ -675,16 +686,30 @@ export function AgentChat({
       </div>
 
       {human && (
-        <p
+        <div
           className={cn(
-            "border-t px-3 py-2 text-center text-[10px]",
+            "flex flex-wrap items-center justify-center gap-2 border-t px-3 py-2 text-center text-[10px]",
             dark
               ? "border-white/10 bg-white/5 text-white/70"
               : "border-ink-200/70 bg-ink-50 text-ink-600"
           )}
         >
-          A teammate has joined this chat. Assistant replies are paused.
-        </p>
+          <span>A teammate has joined this chat. The assistant is paused — your messages go to the support team.</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={reset}
+            className={cn(
+              "h-6 px-2 text-[9.5px]",
+              dark
+                ? "border-white/15 bg-transparent text-white/80 hover:bg-white/10 hover:text-white"
+                : "border-ink-200 text-ink-600"
+            )}
+          >
+            New chat
+          </Button>
+        </div>
       )}
 
       <form
@@ -700,10 +725,10 @@ export function AgentChat({
         <Input
           aria-label="Message"
           placeholder={
-            human ? "A teammate will reply here" : needsLead ? "Enter your details to start" : placeholder
+            needsLead ? "Enter your details to start" : human ? "Message the support team…" : placeholder
           }
           maxLength={publicLink ? 2000 : 16000}
-          disabled={busy || needsLead || human}
+          disabled={busy || needsLead}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           className={cn(
@@ -716,7 +741,7 @@ export function AgentChat({
           type="submit"
           size="icon"
           aria-label="Send message"
-          disabled={busy || needsLead || human || !streamPath || !draft.trim()}
+          disabled={busy || needsLead || !streamPath || !draft.trim()}
           className="h-9 w-9 shrink-0 text-white"
           style={{ backgroundColor: accent }}
         >
